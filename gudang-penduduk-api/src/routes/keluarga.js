@@ -14,10 +14,14 @@ function formatKeluargaRow(row) {
   return out;
 }
 
-// GET /api/v1/keluarga?kode_desa=...&updated_since=...
+// GET /api/v1/keluarga?updated_since=...
 router.get('/', async (req, res) => {
   try {
-    const kodeDesa = (req.query.kode_desa || req.apiClient.kode_desa || '').trim();
+    const requestedDesa = (req.query.kode_desa || '').trim();
+    if (requestedDesa && requestedDesa !== req.apiClient.kode_desa) {
+      return res.status(403).json({ success: false, message: 'Akses ditolak untuk kode desa lain.' });
+    }
+    const kodeDesa = req.apiClient.kode_desa;
     const updatedSince = (req.query.updated_since || '').trim();
 
     const params = [];

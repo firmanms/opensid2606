@@ -3,10 +3,14 @@ const pool = require('../db');
 
 const router = express.Router();
 
-// GET /api/v1/sync-logs?kode_desa=...
+// GET /api/v1/sync-logs
 router.get('/', async (req, res) => {
   try {
-    const kodeDesa = (req.query.kode_desa || req.apiClient.kode_desa || '').trim();
+    const requestedDesa = (req.query.kode_desa || '').trim();
+    if (requestedDesa && requestedDesa !== req.apiClient.kode_desa) {
+      return res.status(403).json({ success: false, message: 'Akses ditolak untuk kode desa lain.' });
+    }
+    const kodeDesa = req.apiClient.kode_desa;
     const [rows] = await pool.execute(
       `SELECT * FROM sync_logs
        WHERE kode_desa = ?
@@ -25,7 +29,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const body = req.body || {};
-    const kodeDesa = (body.kode_desa || req.apiClient.kode_desa || '').trim();
+    const kodeDesa = req.apiClient.kode_desa;
     const direction = body.direction === 'push' ? 'push' : 'pull';
     const status = body.status === 'failed' ? 'failed' : 'success';
     const totalSynced = Number(body.total_synced || 0);

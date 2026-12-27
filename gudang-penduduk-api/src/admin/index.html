@@ -1,38 +1,217 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="id">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Gudang Penduduk</title>
-<link rel="stylesheet" href="admin.css">
-<header><strong><span>▤</span> Gudang Penduduk</strong><button hidden id="logout">Keluar</button></header>
-<main>
-<form id="login" hidden>
-<small>ADMINISTRATOR API</small>
-<h1>Masuk ke Gudang</h1>
-<label>Nama pengguna<input name="username" autocomplete="username" required></label>
-<label>Kata sandi<input name="password" type="password" autocomplete="current-password" required></label>
-<label for="answer">Hitung hasil CAPTCHA</label>
-<div class="row"><img id="quiz" width="160" height="48" alt="Soal CAPTCHA"><button type="button" id="refresh">↻ Ganti soal</button></div>
-<input id="answer" name="answer" inputmode="numeric" required placeholder="Jawaban">
-<button class="primary">Masuk</button>
-</form>
-<section hidden id="dashboard">
-<small>ADMINISTRASI API</small><h1>Akses desa</h1>
-<div class="grid">
-<form id="create">
-<h2>Daftarkan desa</h2>
-<label>Kode desa<input name="kode" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required placeholder="10 digit"></label>
-<label>Nama desa<input name="nama" maxlength="150" required placeholder="Nama lengkap desa"></label>
-<button class="primary">Tambah Desa &amp; Generate Token</button>
-</form>
-<article><h2>Desa terdaftar <small id="count"></small></h2><div id="list"></div></article>
-</div>
-</section>
-<p role="alert" id="error"></p>
-</main>
-<dialog id="result"><h2>Token berhasil dibuat</h2><b id="village"></b>
-<p>Simpan token sekarang. Setelah ditutup, token tidak bisa ditampilkan lagi.</p>
-<textarea readonly rows="4" aria-label="Token API" id="token"></textarea>
-<button id="copy">Salin token</button> <button id="done">Tutup</button></dialog>
-<script src="admin.js"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Gudang Penduduk</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div id="login-wrap" class="login-wrap" hidden>
+    <form id="login" class="login-card">
+      <div class="brand-badge">GP</div>
+      <small class="eyebrow">ADMINISTRATOR API</small>
+      <h1>Gudang Penduduk</h1>
+      <p class="subtitle">Masuk untuk mengelola akses desa, data penduduk, dan monitoring sinkronisasi.</p>
+      <label>Nama pengguna
+        <input name="username" autocomplete="username" required placeholder="admin">
+      </label>
+      <label>Kata sandi
+        <input name="password" type="password" autocomplete="current-password" required placeholder="••••••••••••">
+      </label>
+      <label for="answer">Verifikasi CAPTCHA</label>
+      <div class="captcha-row">
+        <img id="quiz" width="160" height="48" alt="Soal CAPTCHA">
+        <button type="button" id="refresh" class="btn-ghost">↻ Ganti</button>
+      </div>
+      <input id="answer" name="answer" inputmode="numeric" required placeholder="Hasil penjumlahan">
+      <button class="btn-primary full">Masuk ke Dashboard</button>
+      <p role="alert" id="login-error" class="error-msg"></p>
+    </form>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-badge">GP</span>
+        <div>
+          <strong>Gudang Penduduk</strong>
+          <small>Single Source of Truth</small>
+        </div>
+      </div>
+      <nav class="nav-menu" aria-label="Navigasi Modul">
+        <button type="button" class="nav-item active" data-module="mod-dashboard">
+          <span>📊</span> Dashboard
+        </button>
+        <button type="button" class="nav-item" data-module="mod-desa">
+          <span>🏘️</span> Akses Desa &amp; Token
+        </button>
+        <button type="button" class="nav-item" data-module="mod-penduduk">
+          <span>👥</span> Data Penduduk
+        </button>
+        <button type="button" class="nav-item" data-module="mod-duplikat">
+          <span>⚠️</span> NIK Duplikat
+          <span id="nav-dup-badge" class="pill-warn" hidden>0</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" id="logout" class="btn-logout">Keluar</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Dashboard</h1>
+          <small id="page-subtitle">Ringkasan status Gudang Data Penduduk</small>
+        </div>
+        <span class="status-pill"><span class="dot"></span> API Aktif</span>
+      </header>
+
+      <p role="alert" id="error" class="error-msg"></p>
+
+      <main class="content">
+        <!-- MODUL 1: DASHBOARD -->
+        <section id="mod-dashboard" class="module">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <small>Desa Terdaftar</small>
+              <strong id="kpi-desa">0</strong>
+              <span>Total klien API</span>
+            </div>
+            <div class="kpi-card">
+              <small>Desa Aktif</small>
+              <strong id="kpi-aktif">0</strong>
+              <span>Siap sinkronisasi</span>
+            </div>
+            <div class="kpi-card">
+              <small>Data Penduduk</small>
+              <strong id="kpi-penduduk">0</strong>
+              <span>Tersimpan terenkripsi</span>
+            </div>
+            <div class="kpi-card warn">
+              <small>NIK Duplikat Lintas Desa</small>
+              <strong id="kpi-duplikat">0</strong>
+              <span>Perlu peninjauan</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Status Koneksi &amp; Sinkronisasi Desa</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Desa</th>
+                    <th>Kode Desa</th>
+                    <th>Kecamatan</th>
+                    <th>Status Akses</th>
+                    <th>Sinkronisasi Terakhir</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-sync-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODUL 2: AKSES DESA & TOKEN -->
+        <section id="mod-desa" class="module" hidden>
+          <div class="split-grid">
+            <form id="create" class="card">
+              <h2>Daftarkan Desa Baru</h2>
+              <p class="muted">Generate token API baru untuk menghubungkan OpenSID desa ke Gudang.</p>
+              <label>Kode Desa (10 digit Kemendagri)
+                <input name="kode" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required placeholder="Contoh: 3204272002">
+              </label>
+              <label>Nama Desa
+                <input name="nama" maxlength="150" required placeholder="Contoh: Cikancung">
+              </label>
+              <label>Nama Kecamatan (opsional)
+                <input name="kecamatan" maxlength="150" placeholder="Contoh: Cikancung">
+              </label>
+              <button class="btn-primary full">Tambah Desa &amp; Generate Token</button>
+            </form>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Daftar Desa Terdaftar <small id="count" class="muted"></small></h2>
+              </div>
+              <div id="list" class="desa-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODUL 3: DATA PENDUDUK -->
+        <section id="mod-penduduk" class="module" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>Data Penduduk <small id="penduduk-count" class="muted"></small></h2>
+            </div>
+            <div class="toolbar">
+              <select id="filter-desa"><option value="">Semua Desa</option></select>
+              <input id="filter-nama" placeholder="Cari nama penduduk...">
+              <button type="button" id="btn-cari-penduduk" class="btn-primary">Cari / Muat</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>NIK (Masked)</th>
+                    <th>No KK (Masked)</th>
+                    <th>Nama</th>
+                    <th>L/P</th>
+                    <th>TTL</th>
+                    <th>Wilayah</th>
+                    <th>Kode Desa</th>
+                  </tr>
+                </thead>
+                <tbody id="penduduk-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODUL 4: NIK DUPLIKAT -->
+        <section id="mod-duplikat" class="module" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>Info NIK Duplikat Lintas Desa <small id="duplikat-count" class="muted"></small></h2>
+            </div>
+            <p class="muted">Daftar NIK yang tercatat di lebih dari satu desa. Data tetap diterima oleh Gudang dan ditampilkan di sini untuk verifikasi.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>NIK (Masked)</th>
+                    <th>Nama</th>
+                    <th>Desa &amp; Kecamatan</th>
+                    <th>Kode Desa</th>
+                    <th>Terakhir Update</th>
+                  </tr>
+                </thead>
+                <tbody id="duplikat-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="result" class="modal-dialog">
+    <h2>Token API Berhasil Dibuat</h2>
+    <b id="village" class="muted"></b>
+    <p class="muted">Simpan token ini sekarang. Demi keamanan, setelah ditutup token tidak dapat ditampilkan kembali.</p>
+    <textarea readonly rows="3" aria-label="Token API" id="token"></textarea>
+    <div class="modal-actions">
+      <button id="copy" class="btn-primary">Salin Token</button>
+      <button id="done" class="btn-ghost">Tutup</button>
+    </div>
+  </dialog>
+
+  <script src="admin.js"></script>
+</body>
 </html>

@@ -190,10 +190,39 @@ class GudangPendudukService
             'email'                => $penduduk['email'] ?? null,
             'status'               => $this->toIntDefault($penduduk['status'] ?? null, 1),
             'status_dasar'         => $this->toIntDefault($penduduk['status_dasar'] ?? null, 1),
+            'extra_data'           => $this->extractExtraData($penduduk),
             'source_desa'          => $this->getKodeDesa(),
         ];
 
         return $this->client()->post('/api/v1/penduduk/upsert', $payload)->throw()->json();
+    }
+
+    /**
+     * Kirim satu penduduk berdasarkan ID lokal OpenSID (dipanggil otomatis saat insert/update).
+     */
+    public function pushById(int $id): void
+    {
+        if (! $this->isEnabled()) {
+            return;
+        }
+
+        $row = DB::table('tweb_penduduk as p')
+            ->leftJoin('tweb_keluarga as k', 'k.id', '=', 'p.id_kk')
+            ->leftJoin('tweb_wil_clusterdesa as w', 'w.id', '=', 'p.id_cluster')
+            ->select(['p.*', 'k.no_kk', 'w.dusun', 'w.rw', 'w.rt'])
+            ->where('p.id', $id)
+            ->first();
+
+        if (! $row) {
+            return;
+        }
+
+        $data = (array) $row;
+        if (empty($data['nik']) || empty($data['nama'])) {
+            return;
+        }
+
+        $this->push($data);
     }
 
     /**
@@ -285,6 +314,18 @@ class GudangPendudukService
             'updated_at'           => date('Y-m-d H:i:s'),
             'config_id'            => $configId,
         ];
+
+        $extra = $row['extra_data'] ?? null;
+        if (is_string($extra)) {
+            $extra = json_decode($extra, true);
+        }
+        if (is_array($extra)) {
+            foreach ($this->extraFields() as $field) {
+                if (array_key_exists($field, $extra)) {
+                    $data[$field] = $extra[$field];
+                }
+            }
+        }
 
         $existing = DB::table('tweb_penduduk')
             ->where('nik', $nik)
@@ -427,5 +468,30 @@ class GudangPendudukService
 
         $ts = strtotime((string) $val);
         return $ts === false ? null : date('Y-m-d H:i:s', $ts);
+    }
+
+    private function extraFields(): array
+    {
+        return [
+            'ktp_el', 'status_rekam', 'tag_id_card', 'tempat_cetak_ktp', 'tanggal_cetak_ktp',
+            'akta_lahir', 'waktu_lahir', 'tempat_dilahirkan', 'jenis_kelahiran', 'kelahiran_anak_ke',
+            'penolong_kelahiran', 'berat_lahir', 'panjang_lahir', 'pekerja_migran', 'adat', 'suku', 'marga',
+            'dokumen_pasport', 'tanggal_akhir_paspor', 'dokumen_kitas', 'negara_asal', 'alamat_sebelumnya',
+            'telegram', 'hubung_warga', 'cacat_id', 'sakit_menahun_id', 'hamil', 'id_asuransi', 'no_asuransi',
+            'status_asuransi', 'bpjs_ketenagakerjaan', 'bahasa_id', 'ket', 'tanggalperkawinan',
+            'tanggalperceraian', 'cara_kb_id', 'akta_perkawinan', 'akta_perceraian', 'no_kk_sebelumnya',
+            'foto',
+        ];
+    }
+
+    private function extractExtraData(array $penduduk): array
+    {
+        $extra = [];
+        foreach ($this->extraFields() as $field) {
+            if (array_key_exists($field, $penduduk)) {
+                $extra[$field] = $penduduk[$field];
+            }
+        }
+        return $extra;
     }
 }

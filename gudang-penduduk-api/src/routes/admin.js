@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const pool = require('../db');
+const { decrypt } = require('../utils/crypto');
 const router = express.Router();
 const sessions = new Map();
 const challenges = new Map();
@@ -81,7 +82,9 @@ router.get('/desa', async (req, res) => {
     const [rows] = await pool.query(`
       SELECT
         c.kode_desa,
+        c.kode_kecamatan,
         c.nama_desa,
+        c.nama_kecamatan,
         c.is_active,
         s.direction AS last_direction,
         s.status AS last_sync_status,
@@ -99,13 +102,18 @@ router.get('/desa', async (req, res) => {
   }
 });
 router.post('/desa', async (req, res) => {
-  const { kode, nama } = req.body || {};
+  const { kode, nama, kecamatan } = req.body || {};
   if (typeof kode !== 'string' || !/^\d{10}$/.test(kode) || typeof nama !== 'string' || !nama.trim() || nama.length > 150) {
     return res.status(400).json({ message: 'Isi kode 10 digit dan nama desa maksimal 150 karakter.' });
   }
   const token = random();
+  const kodeKec = kode.slice(0, 6);
+  const namaKec = typeof kecamatan === 'string' && kecamatan.trim() ? kecamatan.trim().slice(0, 150) : null;
   try {
-    await pool.execute('INSERT INTO api_clients (kode_desa,nama_desa,api_token_hash) VALUES (?,?,?)', [kode, nama.trim(), hash(token).toString('hex')]);
+    await pool.execute(
+      'INSERT INTO api_clients (kode_desa, kode_kecamatan, nama_desa, nama_kecamatan, api_token_hash) VALUES (?,?,?,?,?)',
+      [kode, kodeKec, nama.trim(), namaKec, hash(token).toString('hex')]
+    );
     res.status(201).json({ token });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'Kode desa sudah terdaftar.' });
@@ -113,7 +121,7 @@ router.post('/desa', async (req, res) => {
   }
 });
 router.post('/desa/update', async (req, res) => {
-  const { kode, new_kode, nama, is_active } = req.body || {};
+  const { kode, new_kode, nama, kecamatan, is_active } = req.body || {};
   const targetKode = typeof new_kode === 'string' && new_kode.trim() ? new_kode.trim() : kode;
   if (
     typeof kode !== 'string' || !/^\d{10}$/.test(kode) ||
@@ -124,9 +132,11 @@ router.post('/desa/update', async (req, res) => {
   }
   try {
     const active = is_active ? 1 : 0;
+    const kodeKec = targetKode.slice(0, 6);
+    const namaKec = typeof kecamatan === 'string' && kecamatan.trim() ? kecamatan.trim().slice(0, 150) : null;
     const [result] = await pool.execute(
-      'UPDATE api_clients SET kode_desa = ?, nama_desa = ?, is_active = ? WHERE kode_desa = ?',
-      [targetKode, nama.trim(), active, kode]
+      'UPDATE api_clients SET kode_desa = ?, kode_kecamatan = ?, nama_desa = ?, nama_kecamatan = ?, is_active = ? WHERE kode_desa = ?',
+      [targetKode, kodeKec, nama.trim(), namaKec, active, kode]
     );
     if (!result.affectedRows) return res.status(404).json({ message: 'Desa tidak ditemukan.' });
     res.sendStatus(204);
@@ -163,6 +173,100 @@ router.post('/desa/delete', async (req, res) => {
     res.sendStatus(204);
   } catch {
     res.status(500).json({ message: 'Desa gagal dihapus.' });
+  }
+});
+
+function maskNumber(val) {
+  if (!val) return '-';
+  const s = String(val);
+  if (s.length <= 8) return s;
+  return s.slice(0, 6) + '******' + s.slice(-4);
+}
+
+router.get('/penduduk', async (req, res) => {
+  try {
+    const kodeDesa = (req.query.kode_desa || '').trim();
+    const q = (req.query.q || '').trim();
+    const params = [];
+    let sql = `
+      SELECT
+        p.id, p.nik, p.nik_encrypted, p.no_kk, p.no_kk_encrypted,
+        p.nama, p.sex, p.tempatlahir, p.tanggallahir, p.source_desa, p.updated_at,
+        w.dusun, w.rw, w.rt
+      FROM master_penduduk p
+      LEFT JOIN master_wilayah w ON w.id = p.id_wilayah
+      WHERE p.deleted_at IS NULL
+    `;
+    if (kodeDesa) {
+      sql += ' AND p.source_desa = ?';
+      params.push(kodeDesa);
+    }
+    if (q) {
+      sql += ' AND p.nama LIKE ?';
+      params.push(`%${q}%`);
+    }
+    sql += ' ORDER BY p.updated_at DESC, p.id DESC LIMIT 100';
+
+    const [rows] = await pool.execute(sql, params);
+    const data = rows.map(row => {
+      const nik = row.nik_encrypted ? decrypt(row.nik_encrypted) : row.nik;
+      const noKk = row.no_kk_encrypted ? decrypt(row.no_kk_encrypted) : row.no_kk;
+      return {
+        id: row.id,
+        nik_masked: maskNumber(nik),
+        no_kk_masked: maskNumber(noKk),
+        nama: row.nama,
+        sex: row.sex,
+        tempatlahir: row.tempatlahir,
+        tanggallahir: row.tanggallahir,
+        wilayah: [row.dusun, row.rw ? 'RW ' + row.rw : '', row.rt ? 'RT ' + row.rt : ''].filter(Boolean).join(' '),
+        source_desa: row.source_desa,
+        updated_at: row.updated_at,
+      };
+    });
+    res.json(data);
+  } catch (err) {
+    console.error('[GET /admin/penduduk]', err);
+    res.status(500).json({ message: 'Data penduduk gagal dimuat.' });
+  }
+});
+
+router.get('/penduduk/duplikat', async (req, res) => {
+  try {
+    const [rows] = await pool.execute(`
+      SELECT
+        p.id, p.nik, p.nik_encrypted, p.nik_hash,
+        p.nama, p.source_desa, c.nama_desa, c.nama_kecamatan, p.updated_at
+      FROM master_penduduk p
+      LEFT JOIN api_clients c ON c.kode_desa = p.source_desa
+      WHERE p.deleted_at IS NULL
+        AND p.nik_hash IS NOT NULL
+        AND p.nik_hash IN (
+          SELECT nik_hash
+          FROM master_penduduk
+          WHERE deleted_at IS NULL AND nik_hash IS NOT NULL
+          GROUP BY nik_hash
+          HAVING COUNT(*) > 1
+        )
+      ORDER BY p.nik_hash ASC, p.updated_at DESC
+    `);
+
+    const data = rows.map(row => {
+      const nik = row.nik_encrypted ? decrypt(row.nik_encrypted) : row.nik;
+      return {
+        id: row.id,
+        nik_masked: maskNumber(nik),
+        nik_hash: row.nik_hash,
+        nama: row.nama,
+        source_desa: row.source_desa,
+        nama_desa: row.nama_desa ? (row.nama_kecamatan ? `${row.nama_desa} (Kec. ${row.nama_kecamatan})` : row.nama_desa) : (row.source_desa || '-'),
+        updated_at: row.updated_at,
+      };
+    });
+    res.json(data);
+  } catch (err) {
+    console.error('[GET /admin/penduduk/duplikat]', err);
+    res.status(500).json({ message: 'Data duplikat gagal dimuat.' });
   }
 });
 module.exports = router;

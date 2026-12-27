@@ -10,9 +10,36 @@ const syncRoutes = require('./routes/sync');
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
+app.set('trust proxy', 1);
 app.use('/admin', require('./routes/admin'));
-app.use(cors());
+
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    return cb(new Error('Origin tidak diizinkan oleh CORS'));
+  },
+}));
 app.use(express.json({ limit: '2mb' }));
+
+// Rate limiter sederhana untuk /api/v1 (120 request / menit per IP)
+const apiRateMap = new Map();
+function apiRateLimiter(req, res, next) {
+  const now = Date.now();
+  const key = req.ip || 'unknown';
+  let entry = apiRateMap.get(key);
+  if (!entry || entry.until <= now) {
+    entry = { count: 0, until: now + 60000 };
+    apiRateMap.set(key, entry);
+  }
+  if (++entry.count > 120) {
+    return res.status(429).json({ success: false, message: 'Terlalu banyak request. Coba lagi dalam 1 menit.' });
+  }
+  return next();
+}
 
 // Health check (tanpa token)
 app.get('/health', async (req, res) => {
@@ -24,8 +51,8 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Semua endpoint /api/v1 wajib Bearer token
-app.use('/api/v1', authMiddleware);
+// Semua endpoint /api/v1 wajib Bearer token & rate limit
+app.use('/api/v1', apiRateLimiter, authMiddleware);
 app.use('/api/v1/penduduk', pendudukRoutes);
 app.use('/api/v1/keluarga', keluargaRoutes);
 app.use('/api/v1/sync-logs', syncRoutes);

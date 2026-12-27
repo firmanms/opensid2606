@@ -36,10 +36,14 @@ function toNullableString(val) {
   return s === '' ? null : s;
 }
 
-// GET /api/v1/penduduk?kode_desa=...&updated_since=...&limit=500&offset=0
+// GET /api/v1/penduduk?updated_since=...&limit=500&offset=0
 router.get('/', async (req, res) => {
   try {
-    const kodeDesa = toNullableString(req.query.kode_desa) || req.apiClient.kode_desa;
+    const requestedDesa = toNullableString(req.query.kode_desa);
+    if (requestedDesa && requestedDesa !== req.apiClient.kode_desa) {
+      return res.status(403).json({ success: false, message: 'Akses ditolak untuk kode desa lain.' });
+    }
+    const kodeDesa = req.apiClient.kode_desa;
     const updatedSince = toNullableString(req.query.updated_since);
     const limit = Math.min(Math.max(Number(req.query.limit || 500), 1), 1000);
     const offset = Math.max(Number(req.query.offset || 0), 0);
@@ -98,10 +102,10 @@ router.get('/:nik', async (req, res) => {
       SELECT p.*, w.kode_wilayah, w.dusun, w.rw, w.rt
       FROM master_penduduk p
       LEFT JOIN master_wilayah w ON w.id = p.id_wilayah
-      WHERE (p.nik_hash = ? OR p.nik = ?) AND p.deleted_at IS NULL
+      WHERE (p.nik_hash = ? OR p.nik = ?) AND p.source_desa = ? AND p.deleted_at IS NULL
       LIMIT 1
       `,
-      [nikHash, nik]
+      [nikHash, nik, req.apiClient.kode_desa]
     );
 
     if (!rows.length) {
@@ -130,7 +134,14 @@ router.post('/upsert', async (req, res) => {
       });
     }
 
-    const kodeDesa = toNullableString(payload.source_desa) || req.apiClient.kode_desa;
+    const requestedDesa = toNullableString(payload.source_desa);
+    if (requestedDesa && requestedDesa !== req.apiClient.kode_desa) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak: source_desa tidak sesuai dengan token desa.',
+      });
+    }
+    const kodeDesa = req.apiClient.kode_desa;
     await conn.beginTransaction();
 
     // 1. Pastikan wilayah tersedia jika dikirim
@@ -182,10 +193,10 @@ router.post('/upsert', async (req, res) => {
       );
     }
 
-    // 3. Cek apakah sudah ada untuk menentukan jenis mutasi
+    // 3. Cek apakah sudah ada di desa yang sama untuk menentukan jenis mutasi
     const [existing] = await conn.execute(
-      'SELECT id, version FROM master_penduduk WHERE nik_hash = ? OR nik = ? LIMIT 1',
-      [nikHash, nik]
+      'SELECT id, version FROM master_penduduk WHERE (nik_hash = ? OR nik = ?) AND source_desa = ? LIMIT 1',
+      [nikHash, nik, kodeDesa]
     );
 
     const record = [
@@ -215,6 +226,7 @@ router.post('/upsert', async (req, res) => {
       toNullableString(payload.email),
       toIntDefault(payload.status, 1),
       toIntDefault(payload.status_dasar, 1),
+      payload.extra_data ? JSON.stringify(payload.extra_data) : null,
       kodeDesa,
     ];
 
@@ -225,8 +237,8 @@ router.post('/upsert', async (req, res) => {
         status_kawin, kk_level, warganegara_id, golongan_darah_id,
         ayah_nik, nama_ayah, ibu_nik, nama_ibu,
         id_wilayah, alamat_sekarang, telepon, email,
-        status, status_dasar, source_desa
-      ) VALUES (NULL, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        status, status_dasar, extra_data, source_desa
+      ) VALUES (NULL, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         nik = NULL,
         nik_encrypted = VALUES(nik_encrypted),
@@ -256,6 +268,7 @@ router.post('/upsert', async (req, res) => {
         email = VALUES(email),
         status = VALUES(status),
         status_dasar = VALUES(status_dasar),
+        extra_data = COALESCE(VALUES(extra_data), extra_data),
         source_desa = VALUES(source_desa),
         version = version + 1,
         deleted_at = NULL`,

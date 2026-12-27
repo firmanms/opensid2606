@@ -626,6 +626,11 @@ class Penduduk extends Admin_Controller
         try {
             $penduduk = PendudukModel::baru($data);
             DB::commit();
+            try {
+                (new \App\Services\GudangPendudukService())->pushById((int) $penduduk->id);
+            } catch (\Throwable $syncEx) {
+                log_message('error', 'Gudang Penduduk auto-push insert gagal: ' . $syncEx->getMessage());
+            }
             redirect_with('success', 'Penduduk baru berhasil ditambahkan', ci_route('penduduk.detail', $penduduk->id));
         } catch (Exception $e) {
             log_message('error', $e->getMessage());
