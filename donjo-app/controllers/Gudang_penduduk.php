@@ -92,4 +92,20 @@ class Gudang_penduduk extends Admin_Controller
             redirect_with('error', 'Kirim data ke DataHub Penduduk gagal: ' . $e->getMessage(), 'penduduk');
         }
     }
+
+    /**
+     * Kirim data modul lain ke DataHub.
+     * URL: /index.php/gudang_penduduk/push_modul/{modul}
+     */
+    public function push_modul(string $modul = ''): void
+    {
+        try {
+            $service = new GudangPendudukService();
+            $total   = $service->pushModul($modul);
+
+            redirect_with('success', "Berhasil mengirim {$total} data modul {$modul} ke DataHub.", 'sinkronisasi');
+        } catch (Throwable $e) {
+            redirect_with('error', "Kirim data modul {$modul} ke DataHub gagal: " . $e->getMessage(), 'sinkronisasi');
+        }
+    }
 }

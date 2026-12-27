@@ -6,6 +6,7 @@ const authMiddleware = require('./middleware/auth');
 const pendudukRoutes = require('./routes/penduduk');
 const keluargaRoutes = require('./routes/keluarga');
 const syncRoutes = require('./routes/sync');
+const modulRoutes = require('./routes/modul');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
@@ -56,6 +57,7 @@ app.use('/api/v1', apiRateLimiter, authMiddleware);
 app.use('/api/v1/penduduk', pendudukRoutes);
 app.use('/api/v1/keluarga', keluargaRoutes);
 app.use('/api/v1/sync-logs', syncRoutes);
+app.use('/api/v1/modul', modulRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint tidak ditemukan.' });

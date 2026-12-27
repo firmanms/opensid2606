@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin DataHub Penduduk</title>
+  <title>Admin DataHub</title>
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
     <form id="login" class="login-card">
       <div class="brand-badge">DH</div>
       <small class="eyebrow">ADMINISTRATOR API</small>
-      <h1>DataHub Penduduk</h1>
+      <h1>DataHub</h1>
       <p class="subtitle">Masuk untuk mengelola akses desa, data penduduk, dan monitoring sinkronisasi.</p>
       <label>Nama pengguna
         <input name="username" autocomplete="username" required placeholder="admin">
@@ -35,7 +35,7 @@
       <div class="sidebar-brand">
         <span class="brand-badge">DH</span>
         <div>
-          <strong>DataHub Penduduk</strong>
+          <strong>DataHub</strong>
           <small>Single Source of Truth</small>
         </div>
       </div>
@@ -52,6 +52,9 @@
         <button type="button" class="nav-item" data-module="mod-duplikat">
           <span>⚠️</span> NIK Duplikat
           <span id="nav-dup-badge" class="pill-warn" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-module="mod-modul">
+          <span>📦</span> Data Modul Desa
         </button>
       </nav>
       <div class="sidebar-footer">
@@ -197,6 +200,40 @@
             </div>
           </div>
         </section>
+
+        <!-- MODUL 5: DATA MODUL DESA -->
+        <section id="mod-modul" class="module" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>Data Modul Desa <small id="modul-count" class="muted"></small></h2>
+            </div>
+            <div class="toolbar">
+              <select id="filter-modul">
+                <option value="identitas-desa">Identitas Desa</option>
+                <option value="program-bantuan">Program Bantuan</option>
+                <option value="pembangunan">Pembangunan</option>
+                <option value="laporan-apbdes">Laporan APBDes</option>
+              </select>
+              <select id="filter-modul-desa"><option value="">Semua Desa</option></select>
+              <button type="button" id="btn-cari-modul" class="btn-primary">Muat Data</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Desa</th>
+                    <th>Kode Desa</th>
+                    <th>ID / Key</th>
+                    <th>Ringkasan Data</th>
+                    <th>Terakhir Update</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="modul-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -209,6 +246,26 @@
     <div class="modal-actions">
       <button id="copy" class="btn-primary">Salin Token</button>
       <button id="done" class="btn-ghost">Tutup</button>
+    </div>
+  </dialog>
+
+  <dialog id="payload-dialog" class="modal-dialog" style="max-width:720px;width:95%">
+    <div class="card-head">
+      <h2 id="payload-title">Detail Payload</h2>
+      <div class="btn-group">
+        <button type="button" id="btn-view-table" class="btn-primary btn-sm">Tabel View</button>
+        <button type="button" id="btn-view-json" class="btn-ghost btn-sm">JSON View</button>
+      </div>
+    </div>
+    <div id="payload-table-wrap" class="table-wrap" style="max-height:420px;overflow:auto">
+      <table>
+        <thead><tr><th>Field</th><th>Nilai</th></tr></thead>
+        <tbody id="payload-table-body"></tbody>
+      </table>
+    </div>
+    <pre id="payload-json-view" hidden style="max-height:420px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;font-size:12px;margin:0"></pre>
+    <div class="modal-actions">
+      <button type="button" id="payload-close" class="btn-ghost">Tutup</button>
     </div>
   </dialog>
 

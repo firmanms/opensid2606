@@ -14,6 +14,7 @@
     <div class="nav-tabs-custom">
         <ul class="nav nav-tabs">
             <li class="active"><a href="#opendk" data-toggle="tab"><b>OpenDK</b></a></li>
+            <li><a href="#datahub" data-toggle="tab"><b>DataHub</b></a></li>
             <li><a href="#tab_buat_key" data-toggle="tab"><b>Pengaturan</b></a></li>
         </ul>
         <div class="tab-content">
@@ -59,6 +60,69 @@
                                     <td class="text-center" colspan="3">Data Tidak Tersedia</td>
                                 </tr>
                             @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="tab-pane" id="datahub">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped table-hover tabel-daftar">
+                        <thead class="bg-gray disabled color-palette">
+                            <tr>
+                                <th>No.</th>
+                                <th>Sinkronisasi Data {{ config_item('nama_aplikasi') }} dengan DataHub</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="padat">1</td>
+                                <td>Identitas Desa</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_modul/identitas-desa') }}" class="btn btn-social btn-primary btn-sm" title="Kirim Identitas Desa ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="padat">2</td>
+                                <td>Penduduk (Bulk Push &amp; Incremental Pull)</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_all') }}" class="btn btn-social btn-primary btn-sm" title="Kirim semua penduduk ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                    <a href="{{ site_url('gudang_penduduk/sync') }}" class="btn btn-social btn-success btn-sm" title="Tarik data penduduk terbaru dari DataHub">
+                                        <i class="fa fa-cloud-download"></i> Unduh Data (Pull)
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="padat">3</td>
+                                <td>Program Bantuan</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_modul/program-bantuan') }}" class="btn btn-social btn-primary btn-sm" title="Kirim Program Bantuan ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="padat">4</td>
+                                <td>Pembangunan</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_modul/pembangunan') }}" class="btn btn-social btn-primary btn-sm" title="Kirim Pembangunan ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="padat">5</td>
+                                <td>Laporan APBDes</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_modul/laporan-apbdes') }}" class="btn btn-social btn-primary btn-sm" title="Kirim Laporan APBDes ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>

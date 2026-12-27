@@ -1,10 +1,11 @@
 const el = id => document.getElementById(id);
 
 const MODULES = {
-  'mod-dashboard': { title: 'Dashboard', subtitle: 'Ringkasan status DataHub Penduduk' },
+  'mod-dashboard': { title: 'Dashboard', subtitle: 'Ringkasan status DataHub' },
   'mod-desa': { title: 'Akses Desa & Token', subtitle: 'Kelola klien API desa dan token autentikasi' },
   'mod-penduduk': { title: 'Data Penduduk', subtitle: 'Data penduduk terenkripsi dari seluruh desa' },
   'mod-duplikat': { title: 'NIK Duplikat Lintas Desa', subtitle: 'Monitoring NIK yang tercatat di lebih dari satu desa' },
+  'mod-modul': { title: 'Data Modul Desa', subtitle: 'Identitas Desa, Program Bantuan, Pembangunan, dan Laporan APBDes' },
 };
 
 function message(text) {
@@ -188,12 +189,17 @@ async function load(initial = false) {
     const select = el('filter-desa');
     const prev = select.value;
     select.replaceChildren(new Option('Semua Desa', ''));
+    const selectModul = el('filter-modul-desa');
+    const prevModul = selectModul.value;
+    selectModul.replaceChildren(new Option('Semua Desa', ''));
     for (const row of rows) {
       select.append(new Option(row.nama_desa + ' (' + row.kode_desa + ')', row.kode_desa));
+      selectModul.append(new Option(row.nama_desa + ' (' + row.kode_desa + ')', row.kode_desa));
     }
     select.value = prev;
+    selectModul.value = prevModul;
 
-    await Promise.all([loadPenduduk(), loadDuplikat()]);
+    await Promise.all([loadPenduduk(), loadDuplikat(), loadModul()]);
   } catch (err) {
     if (!initial || !el('login-wrap').hidden) message(err.message);
   }
@@ -257,6 +263,74 @@ async function loadDuplikat() {
 
 el('btn-cari-penduduk').onclick = loadPenduduk;
 el('filter-desa').onchange = loadPenduduk;
+el('btn-cari-modul').onclick = loadModul;
+el('filter-modul').onchange = loadModul;
+el('filter-modul-desa').onchange = loadModul;
+
+async function loadModul() {
+  try {
+    const modul = el('filter-modul').value;
+    const params = new URLSearchParams();
+    if (el('filter-modul-desa').value) params.set('kode_desa', el('filter-modul-desa').value);
+    const rows = await api('/admin/modul/' + encodeURIComponent(modul) + '?' + params.toString());
+    el('modul-count').textContent = `(${rows.length} data)`;
+    const body = el('modul-body');
+    body.replaceChildren();
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      const p = r.payload || {};
+      const summary = p.nama_desa || p.nama || p.judul || p.uraian || p.kode_rekening || JSON.stringify(p).slice(0, 120);
+      for (const text of [r.nama_desa, r.kode_desa, r.record_key, String(summary), r.updated_at || '-']) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.append(td);
+      }
+      const tdAct = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-ghost btn-sm';
+      btn.textContent = 'Lihat Payload';
+      btn.onclick = () => openPayloadModal(r);
+      tdAct.append(btn);
+      tr.append(tdAct);
+      body.append(tr);
+    }
+  } catch (err) { message(err.message); }
+}
+
+function openPayloadModal(row) {
+  const p = row.payload || {};
+  el('payload-title').textContent = `${row.modul} · ${row.nama_desa} (#${row.record_key})`;
+
+  const tbody = el('payload-table-body');
+  tbody.replaceChildren();
+  for (const [k, v] of Object.entries(p)) {
+    const tr = document.createElement('tr');
+    const tdK = document.createElement('td');
+    tdK.style.fontWeight = '600';
+    tdK.textContent = k;
+    const tdV = document.createElement('td');
+    tdV.textContent = v === null || v === undefined ? '-' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    tr.append(tdK, tdV);
+    tbody.append(tr);
+  }
+
+  el('payload-json-view').textContent = JSON.stringify(p, null, 2);
+  setPayloadView('table');
+  el('payload-dialog').showModal();
+}
+
+function setPayloadView(mode) {
+  const isTable = mode === 'table';
+  el('payload-table-wrap').hidden = !isTable;
+  el('payload-json-view').hidden = isTable;
+  el('btn-view-table').className = isTable ? 'btn-primary btn-sm' : 'btn-ghost btn-sm';
+  el('btn-view-json').className = isTable ? 'btn-ghost btn-sm' : 'btn-primary btn-sm';
+}
+
+el('btn-view-table').onclick = () => setPayloadView('table');
+el('btn-view-json').onclick = () => setPayloadView('json');
+el('payload-close').onclick = () => el('payload-dialog').close();
 el('refresh').onclick = refresh;
 
 for (const form of document.forms) {

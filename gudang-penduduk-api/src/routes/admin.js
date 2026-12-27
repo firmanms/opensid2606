@@ -269,4 +269,49 @@ router.get('/penduduk/duplikat', async (req, res) => {
     res.status(500).json({ message: 'Data duplikat gagal dimuat.' });
   }
 });
+
+router.get('/modul/:modul', async (req, res) => {
+  const modul = String(req.params.modul || '').trim();
+  const allowed = new Set(['identitas-desa', 'program-bantuan', 'pembangunan', 'laporan-apbdes']);
+  if (!allowed.has(modul)) {
+    return res.status(400).json({ message: 'Modul tidak dikenali.' });
+  }
+
+  try {
+    const kodeDesa = (req.query.kode_desa || '').trim();
+    const params = [modul];
+    let sql = `
+      SELECT m.id, m.kode_desa, c.nama_desa, c.nama_kecamatan, m.modul, m.record_key, m.payload, m.updated_at
+      FROM master_modul_data m
+      LEFT JOIN api_clients c ON c.kode_desa = m.kode_desa
+      WHERE m.modul = ?
+    `;
+    if (kodeDesa) {
+      sql += ' AND m.kode_desa = ?';
+      params.push(kodeDesa);
+    }
+    sql += ' ORDER BY m.updated_at DESC, m.id DESC LIMIT 200';
+
+    const [rows] = await pool.execute(sql, params);
+    const data = rows.map(r => {
+      let parsed = r.payload;
+      if (typeof parsed === 'string') {
+        try { parsed = JSON.parse(parsed); } catch { /* keep string */ }
+      }
+      return {
+        id: r.id,
+        kode_desa: r.kode_desa,
+        nama_desa: r.nama_desa ? (r.nama_kecamatan ? `${r.nama_desa} (Kec. ${r.nama_kecamatan})` : r.nama_desa) : r.kode_desa,
+        modul: r.modul,
+        record_key: r.record_key,
+        payload: parsed,
+        updated_at: r.updated_at,
+      };
+    });
+    res.json(data);
+  } catch (err) {
+    console.error(`[GET /admin/modul/${modul}]`, err);
+    res.status(500).json({ message: 'Data modul gagal dimuat.' });
+  }
+});
 module.exports = router;

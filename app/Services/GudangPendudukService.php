@@ -285,6 +285,59 @@ class GudangPendudukService
         return $pushed;
     }
 
+    /**
+     * Kirim data modul lain (identitas-desa, program-bantuan, pembangunan, laporan-apbdes) ke DataHub.
+     */
+    public function pushModul(string $modul): int
+    {
+        $this->assertConfigured();
+
+        $tableMap = [
+            'identitas-desa'  => 'config',
+            'program-bantuan' => 'program',
+            'pembangunan'     => 'pembangunan',
+            'laporan-apbdes'  => 'laporan_sinkronisasi',
+        ];
+
+        if (! isset($tableMap[$modul])) {
+            throw new RuntimeException("Modul '{$modul}' tidak dikenali.");
+        }
+
+        $table = $tableMap[$modul];
+        if (! DB::getSchemaBuilder()->hasTable($table)) {
+            return 0;
+        }
+
+        $query = DB::table($table);
+        if ($modul === 'laporan-apbdes' && DB::getSchemaBuilder()->hasColumn($table, 'tipe')) {
+            $query->where('tipe', 'laporan_apbdes');
+        }
+
+        $pushed = 0;
+        $query
+            ->orderBy('id')
+            ->chunk(500, function ($rows) use ($modul, &$pushed): void {
+                $items = [];
+                foreach ($rows as $row) {
+                    $data = (array) $row;
+                    $key  = (string) ($data['id'] ?? $data['kode_desa'] ?? md5(json_encode($data)));
+                    $items[] = [
+                        'record_key' => $key,
+                        'payload'    => $data,
+                    ];
+                }
+
+                if (! empty($items)) {
+                    $res = $this->client()->post("/api/v1/modul/{$modul}/bulk-upsert", ['items' => $items])->throw()->json();
+                    $pushed += (int) ($res['total'] ?? count($items));
+                }
+            });
+
+        $this->sendSyncLog('push', $pushed, 'success');
+
+        return $pushed;
+    }
+
     private function buildPayload(array $penduduk): array
     {
         return [
