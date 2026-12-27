@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../db');
+const { forwardToSadaJabar } = require('../services/sadajabar');
 
 const router = express.Router();
 
@@ -69,6 +70,11 @@ router.post('/:modul/bulk-upsert', async (req, res) => {
         [kodeDesa, modul, recordKey, JSON.stringify(item.payload)]
       );
       total++;
+      if (modul === 'sadajabar-keluarga' || modul === 'sadajabar-individu') {
+        forwardToSadaJabar(modul, kodeDesa, recordKey, item.payload).catch(err => {
+          console.error(`[SadaJabar forward ${modul}/${recordKey}]`, err.message);
+        });
+      }
     }
 
     await conn.commit();
