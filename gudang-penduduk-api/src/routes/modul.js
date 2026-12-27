@@ -10,6 +10,7 @@ const ALLOWED_MODULS = new Set([
   'laporan-apbdes',
   'artikel',
   'sadajabar-keluarga',
+  'sadajabar-individu',
 ]);
 
 // GET /api/v1/modul/:modul

@@ -168,6 +168,15 @@ class Penduduk extends Admin_Controller
                             'target' => false,
                             'modal'  => false,
                         ],
+                        // SadaJabar Individu Wizard
+                        [
+                            'url'    => "gudang_penduduk/sadajabar_individu/{$row->id}",
+                            'icon'   => 'fa fa-wpforms',
+                            'judul'  => 'SadaJabar',
+                            'target' => false,
+                            'modal'  => false,
+                            'can'    => $canUpdate,
+                        ],
                         // Kembalikan status untuk TIDAK_VALID
                         [
                             'url'    => '#',

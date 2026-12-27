@@ -218,6 +218,7 @@
                 <option value="laporan-apbdes">Laporan APBDes</option>
                 <option value="artikel">Artikel</option>
                 <option value="sadajabar-keluarga">SadaJabar Keluarga</option>
+                <option value="sadajabar-individu">SadaJabar Individu</option>
               </select>
               <select id="filter-modul-desa"><option value="">Semua Desa</option></select>
               <button type="button" id="btn-cari-modul" class="btn-primary">Muat Data</button>
@@ -310,12 +311,22 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" style="margin-bottom:18px">
             <h2>SadaJabar Keluarga</h2>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>No KK</th><th>Kepala Keluarga</th><th>Status</th><th>Terakhir Update</th><th>Aksi</th></tr></thead>
                 <tbody id="det-sadajabar-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>SadaJabar Individu</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>NIK (Masked)</th><th>Nama</th><th>Status</th><th>Terakhir Update</th><th>Aksi</th></tr></thead>
+                <tbody id="det-sadajabar-ind-body"></tbody>
               </table>
             </div>
           </div>

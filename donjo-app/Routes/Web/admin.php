@@ -190,6 +190,8 @@ Route::group('gudang_penduduk', static function (): void {
     Route::get('cron_sync', 'Gudang_penduduk@cron_sync')->name('gudang_penduduk.cron_sync');
     Route::get('sadajabar/{id}', 'Gudang_penduduk@sadajabar')->name('gudang_penduduk.sadajabar');
     Route::post('sadajabar_save/{id}', 'Gudang_penduduk@sadajabar_save')->name('gudang_penduduk.sadajabar_save');
+    Route::get('sadajabar_individu/{id}', 'Gudang_penduduk@sadajabar_individu')->name('gudang_penduduk.sadajabar_individu');
+    Route::post('sadajabar_individu_save/{id}', 'Gudang_penduduk@sadajabar_individu_save')->name('gudang_penduduk.sadajabar_individu_save');
 });
 
 // Kependudukan > Penduduk

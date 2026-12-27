@@ -499,6 +499,20 @@ async function openDesaDetail(kodeDesa) {
       tr.append(makePayloadBtnCell('sadajabar-keluarga', d.nama_desa, item));
       sjBody.append(tr);
     }
+
+    // 8. SadaJabar Individu
+    const sjiBody = el('det-sadajabar-ind-body');
+    sjiBody.replaceChildren();
+    for (const item of res.modul['sadajabar-individu'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+      const nikM = item.record_key.length > 8 ? item.record_key.slice(0, 6) + '******' + item.record_key.slice(-4) : item.record_key;
+      for (const text of [nikM, p.nama_penduduk || '-', (p.status || 'draft').toUpperCase(), item.updated_at || '-']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('sadajabar-individu', d.nama_desa, item));
+      sjiBody.append(tr);
+    }
   } catch (err) { message(err.message); }
 }
 
