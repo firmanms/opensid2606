@@ -125,24 +125,44 @@ class GudangPendudukService
                 $syncedKk++;
             }
 
-            $pendudukResponse = $this->client()->get('/api/v1/penduduk', $query)->throw()->json();
-            $pendudukRows     = $pendudukResponse['data'] ?? [];
-            $serverTime       = (string) ($pendudukResponse['server_time'] ?? date('Y-m-d H:i:s'));
-            $syncedPenduduk   = 0;
+            $syncedPenduduk = 0;
+            $serverTime     = date('Y-m-d H:i:s');
+            $afterUpdatedAt = null;
+            $afterId        = null;
 
-            foreach ($pendudukRows as $row) {
-                $nik = trim((string) ($row['nik'] ?? ''));
-                if ($nik === '') {
-                    continue;
+            do {
+                $pageQuery = array_filter([
+                    'kode_desa'        => $kodeDesa,
+                    'updated_since'    => $afterUpdatedAt === null ? ($updatedSince ?? ($this->config['last_sync_at'] ?? null)) : null,
+                    'after_updated_at' => $afterUpdatedAt,
+                    'after_id'         => $afterId,
+                    'limit'            => 500,
+                ], static fn ($v) => $v !== null && $v !== '');
+
+                $pendudukResponse = $this->client()->get('/api/v1/penduduk', $pageQuery)->throw()->json();
+                $pendudukRows     = $pendudukResponse['data'] ?? [];
+                $serverTime       = (string) ($pendudukResponse['server_time'] ?? $serverTime);
+                $hasMore          = ! empty($pendudukResponse['has_more']);
+                $nextCursor       = $pendudukResponse['next_cursor'] ?? null;
+
+                foreach ($pendudukRows as $row) {
+                    $nik = trim((string) ($row['nik'] ?? ''));
+                    if ($nik === '') {
+                        continue;
+                    }
+
+                    $idCluster = $this->ensureCluster($row, $configId);
+                    $idKk      = $this->resolveKeluargaId($row['no_kk'] ?? null, $configId);
+
+                    $this->upsertPenduduk($row, $idCluster, $idKk, $configId);
+                    $syncedPenduduk++;
                 }
 
-                $idCluster = $this->ensureCluster($row, $configId);
-                $idKk      = $this->resolveKeluargaId($row['no_kk'] ?? null, $configId);
+                $afterUpdatedAt = $nextCursor['updated_at'] ?? null;
+                $afterId        = $nextCursor['id'] ?? null;
+            } while ($hasMore && $afterUpdatedAt !== null);
 
-                $this->upsertPenduduk($row, $idCluster, $idKk, $configId);
-                $syncedPenduduk++;
-            }
-
+            $this->saveLastSyncAt($serverTime);
             $this->sendSyncLog('pull', $syncedPenduduk, 'success', null, $serverTime);
 
             return [
@@ -232,7 +252,8 @@ class GudangPendudukService
     {
         $this->assertConfigured();
 
-        $rows = DB::table('tweb_penduduk as p')
+        $pushed = 0;
+        DB::table('tweb_penduduk as p')
             ->leftJoin('tweb_keluarga as k', 'k.id', '=', 'p.id_kk')
             ->leftJoin('tweb_wil_clusterdesa as w', 'w.id', '=', 'p.id_cluster')
             ->select([
@@ -242,21 +263,72 @@ class GudangPendudukService
                 'w.rw',
                 'w.rt',
             ])
-            ->get();
+            ->orderBy('p.id')
+            ->chunk(500, function ($rows) use (&$pushed): void {
+                $items = [];
+                foreach ($rows as $row) {
+                    $data = (array) $row;
+                    if (empty($data['nik']) || empty($data['nama'])) {
+                        continue;
+                    }
+                    $items[] = $this->buildPayload($data);
+                }
 
-        $pushed = 0;
-        foreach ($rows as $row) {
-            $data = (array) $row;
-            if (empty($data['nik']) || empty($data['nama'])) {
-                continue;
-            }
-            $this->push($data);
-            $pushed++;
-        }
+                if (! empty($items)) {
+                    $res = $this->client()->post('/api/v1/penduduk/bulk-upsert', ['items' => $items])->throw()->json();
+                    $pushed += (int) ($res['total'] ?? count($items));
+                }
+            });
 
         $this->sendSyncLog('push', $pushed, 'success');
 
         return $pushed;
+    }
+
+    private function buildPayload(array $penduduk): array
+    {
+        return [
+            'nik'                  => $penduduk['nik'] ?? null,
+            'no_kk'                => $penduduk['no_kk'] ?? null,
+            'nama'                 => $penduduk['nama'] ?? null,
+            'sex'                  => $this->toNullableInt($penduduk['sex'] ?? null),
+            'tempatlahir'          => $penduduk['tempatlahir'] ?? null,
+            'tanggallahir'         => $penduduk['tanggallahir'] ?? null,
+            'agama_id'             => $this->toNullableInt($penduduk['agama_id'] ?? null),
+            'pendidikan_kk_id'     => $this->toNullableInt($penduduk['pendidikan_kk_id'] ?? null),
+            'pendidikan_sedang_id' => $this->toNullableInt($penduduk['pendidikan_sedang_id'] ?? null),
+            'pekerjaan_id'         => $this->toNullableInt($penduduk['pekerjaan_id'] ?? null),
+            'status_kawin'         => $this->toNullableInt($penduduk['status_kawin'] ?? null),
+            'kk_level'             => $this->toIntDefault($penduduk['kk_level'] ?? null, 0),
+            'warganegara_id'       => $this->toIntDefault($penduduk['warganegara_id'] ?? null, 1),
+            'golongan_darah_id'    => $this->toNullableInt($penduduk['golongan_darah_id'] ?? null),
+            'ayah_nik'             => $penduduk['ayah_nik'] ?? null,
+            'nama_ayah'            => $penduduk['nama_ayah'] ?? null,
+            'ibu_nik'              => $penduduk['ibu_nik'] ?? null,
+            'nama_ibu'             => $penduduk['nama_ibu'] ?? null,
+            'dusun'                => $penduduk['dusun'] ?? null,
+            'rw'                   => $penduduk['rw'] ?? null,
+            'rt'                   => $penduduk['rt'] ?? null,
+            'alamat_sekarang'      => $penduduk['alamat_sekarang'] ?? null,
+            'telepon'              => $penduduk['telepon'] ?? null,
+            'email'                => $penduduk['email'] ?? null,
+            'status'               => $this->toIntDefault($penduduk['status'] ?? null, 1),
+            'status_dasar'         => $this->toIntDefault($penduduk['status_dasar'] ?? null, 1),
+            'extra_data'           => $this->extractExtraData($penduduk),
+            'source_desa'          => $this->getKodeDesa(),
+        ];
+    }
+
+    private function saveLastSyncAt(string $serverTime): void
+    {
+        if (! is_file($this->jsonConfigFile)) {
+            return;
+        }
+        $this->config['last_sync_at'] = $serverTime;
+        $json = json_encode($this->config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json !== false) {
+            @file_put_contents($this->jsonConfigFile, $json . PHP_EOL);
+        }
     }
 
     private function upsertKeluarga(array $kk, ?int $idCluster, int $configId): void
