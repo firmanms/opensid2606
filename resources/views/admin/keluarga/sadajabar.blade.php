@@ -366,7 +366,7 @@
                     <hr>
                     <div class="row">
                         <div class="col-md-6 form-group">
-                            <label>1. Penerima Program Rutilahu (Rumah Tidak Layak Huni)</label>
+                            <label>1. Apakah Pernah Menerima Bantuan Rumah Tidak Layak Huni</label>
                             <select name="rutilahu" class="form-control">
                                 @foreach (['2 - Tidak', '1 - Ya'] as $opt)
                                     <option value="{{ $opt }}" @selected(($saved['rutilahu'] ?? '2 - Tidak') === $opt)>{{ $opt }}</option>
@@ -374,7 +374,7 @@
                             </select>
                         </div>
                         <div class="col-md-6 form-group">
-                            <label>2. Penerima Program Jabar Caang</label>
+                            <label>2. Apakah Pernah Mendapatkan Bantuan Program Jabar Caang</label>
                             <select name="jabar_caang" class="form-control">
                                 @foreach (['2 - Tidak', '1 - Ya'] as $opt)
                                     <option value="{{ $opt }}" @selected(($saved['jabar_caang'] ?? '2 - Tidak') === $opt)>{{ $opt }}</option>
@@ -548,6 +548,41 @@
                 img.style.borderRadius = '6px';
                 prev.appendChild(img);
             };
+
+            // Tampilkan kotak definisi dari referensi pertanyaankk.txt
+            fetch('{{ base_url("assets/sadajabar_kk_definitions.json") }}')
+                .then(function (r) { return r.json(); })
+                .then(function (defs) {
+                    var groups = document.querySelectorAll('#form-sadajabar .form-group');
+                    groups.forEach(function (grp) {
+                        var lbl = grp.querySelector('label');
+                        if (!lbl) return;
+                        var clean = lbl.textContent.replace(/^\d+\.\s*/, '').replace(/\*.*$/, '').replace(/\s*\(.*?\)\s*/g, '').trim().toLowerCase();
+                        var match = defs[clean];
+                        if (!match) {
+                            var words = clean.split(/\s+/).filter(function (w) { return w.length > 2; });
+                            var bestScore = 0;
+                            for (var k in defs) {
+                                if (k.includes(clean) || clean.includes(k)) { match = defs[k]; break; }
+                                var score = 0;
+                                for (var i = 0; i < words.length; i++) {
+                                    if (k.includes(words[i])) score++;
+                                }
+                                if (score > bestScore && score >= Math.min(2, words.length)) {
+                                    bestScore = score;
+                                    match = defs[k];
+                                }
+                            }
+                        }
+                        if (match) {
+                            var div = document.createElement('div');
+                            div.style.cssText = 'background:#e8f4fd;color:#0c5460;padding:6px 10px;border-radius:6px;margin-top:6px;font-size:12px;';
+                            div.innerHTML = '<i class="fa fa-info-circle"></i> ';
+                            div.appendChild(document.createTextNode(match));
+                            grp.appendChild(div);
+                        }
+                    });
+                });
         })();
     </script>
 @endsection
