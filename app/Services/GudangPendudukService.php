@@ -1,0 +1,388 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+defined('BASEPATH') || exit('No direct script access allowed');
+
+class GudangPendudukService
+{
+    private array $config;
+
+    public function __construct(?array $config = null)
+    {
+        if ($config !== null) {
+            $this->config = $config;
+            return;
+        }
+
+        $desaConfigFile = FCPATH . 'desa/config/gudang_penduduk.php';
+        $exampleFile    = FCPATH . 'desa/config/gudang_penduduk.example.php';
+
+        if (is_file($desaConfigFile)) {
+            $loaded = require $desaConfigFile;
+        } elseif (is_file($exampleFile)) {
+            $loaded = require $exampleFile;
+        } else {
+            $loaded = [];
+        }
+
+        $this->config = array_merge([
+            'enabled'   => false,
+            'base_url'  => 'http://127.0.0.1:3001',
+            'token'     => '',
+            'kode_desa' => '',
+            'timeout'   => 15,
+        ], is_array($loaded) ? $loaded : []);
+    }
+
+    public function isEnabled(): bool
+    {
+        return ! empty($this->config['enabled']) && ! empty($this->config['base_url']) && ! empty($this->config['token']);
+    }
+
+    public function getKodeDesa(): string
+    {
+        return (string) ($this->config['kode_desa'] ?? '');
+    }
+
+    /**
+     * Tarik data keluarga & penduduk dari REST API Gudang Penduduk lalu upsert ke tabel lokal OpenSID.
+     *
+     * @return array{keluarga: int, penduduk: int, server_time: string}
+     */
+    public function pull(?string $updatedSince = null): array
+    {
+        $this->assertConfigured();
+
+        $kodeDesa = $this->getKodeDesa();
+        $configId = function_exists('identitas') && identitas() ? identitas()->id : 1;
+
+        $query = array_filter([
+            'kode_desa'     => $kodeDesa,
+            'updated_since' => $updatedSince,
+        ], static fn ($v) => $v !== null && $v !== '');
+
+        try {
+            $kkResponse = $this->client()->get('/api/v1/keluarga', $query)->throw()->json();
+            $kkRows     = $kkResponse['data'] ?? [];
+            $syncedKk   = 0;
+
+            foreach ($kkRows as $kk) {
+                $noKk = trim((string) ($kk['no_kk'] ?? ''));
+                if ($noKk === '') {
+                    continue;
+                }
+
+                $idCluster = $this->ensureCluster($kk, $configId);
+                $this->upsertKeluarga($kk, $idCluster, $configId);
+                $syncedKk++;
+            }
+
+            $pendudukResponse = $this->client()->get('/api/v1/penduduk', $query)->throw()->json();
+            $pendudukRows     = $pendudukResponse['data'] ?? [];
+            $serverTime       = (string) ($pendudukResponse['server_time'] ?? date('Y-m-d H:i:s'));
+            $syncedPenduduk   = 0;
+
+            foreach ($pendudukRows as $row) {
+                $nik = trim((string) ($row['nik'] ?? ''));
+                if ($nik === '') {
+                    continue;
+                }
+
+                $idCluster = $this->ensureCluster($row, $configId);
+                $idKk      = $this->resolveKeluargaId($row['no_kk'] ?? null, $configId);
+
+                $this->upsertPenduduk($row, $idCluster, $idKk, $configId);
+                $syncedPenduduk++;
+            }
+
+            $this->sendSyncLog('pull', $syncedPenduduk, 'success', null, $serverTime);
+
+            return [
+                'keluarga'    => $syncedKk,
+                'penduduk'    => $syncedPenduduk,
+                'server_time' => $serverTime,
+            ];
+        } catch (\Throwable $e) {
+            $this->sendSyncLog('pull', 0, 'failed', $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Kirim satu record penduduk dari OpenSID ke REST API Gudang Penduduk.
+     */
+    public function push(array $penduduk): array
+    {
+        $this->assertConfigured();
+
+        $payload = [
+            'nik'                  => $penduduk['nik'] ?? null,
+            'no_kk'                => $penduduk['no_kk'] ?? null,
+            'nama'                 => $penduduk['nama'] ?? null,
+            'sex'                  => $this->toNullableInt($penduduk['sex'] ?? null),
+            'tempatlahir'          => $penduduk['tempatlahir'] ?? null,
+            'tanggallahir'         => $penduduk['tanggallahir'] ?? null,
+            'agama_id'             => $this->toNullableInt($penduduk['agama_id'] ?? null),
+            'pendidikan_kk_id'     => $this->toNullableInt($penduduk['pendidikan_kk_id'] ?? null),
+            'pendidikan_sedang_id' => $this->toNullableInt($penduduk['pendidikan_sedang_id'] ?? null),
+            'pekerjaan_id'         => $this->toNullableInt($penduduk['pekerjaan_id'] ?? null),
+            'status_kawin'         => $this->toNullableInt($penduduk['status_kawin'] ?? null),
+            'kk_level'             => $this->toIntDefault($penduduk['kk_level'] ?? null, 0),
+            'warganegara_id'       => $this->toIntDefault($penduduk['warganegara_id'] ?? null, 1),
+            'golongan_darah_id'    => $this->toNullableInt($penduduk['golongan_darah_id'] ?? null),
+            'ayah_nik'             => $penduduk['ayah_nik'] ?? null,
+            'nama_ayah'            => $penduduk['nama_ayah'] ?? null,
+            'ibu_nik'              => $penduduk['ibu_nik'] ?? null,
+            'nama_ibu'             => $penduduk['nama_ibu'] ?? null,
+            'dusun'                => $penduduk['dusun'] ?? null,
+            'rw'                   => $penduduk['rw'] ?? null,
+            'rt'                   => $penduduk['rt'] ?? null,
+            'alamat_sekarang'      => $penduduk['alamat_sekarang'] ?? null,
+            'telepon'              => $penduduk['telepon'] ?? null,
+            'email'                => $penduduk['email'] ?? null,
+            'status'               => $this->toIntDefault($penduduk['status'] ?? null, 1),
+            'status_dasar'         => $this->toIntDefault($penduduk['status_dasar'] ?? null, 1),
+            'source_desa'          => $this->getKodeDesa(),
+        ];
+
+        return $this->client()->post('/api/v1/penduduk/upsert', $payload)->throw()->json();
+    }
+
+    /**
+     * Kirim semua penduduk aktif dari tabel lokal tweb_penduduk ke Gudang Penduduk.
+     */
+    public function pushAll(): int
+    {
+        $this->assertConfigured();
+
+        $rows = DB::table('tweb_penduduk as p')
+            ->leftJoin('tweb_keluarga as k', 'k.id', '=', 'p.id_kk')
+            ->leftJoin('tweb_wil_clusterdesa as w', 'w.id', '=', 'p.id_cluster')
+            ->select([
+                'p.*',
+                'k.no_kk',
+                'w.dusun',
+                'w.rw',
+                'w.rt',
+            ])
+            ->get();
+
+        $pushed = 0;
+        foreach ($rows as $row) {
+            $data = (array) $row;
+            if (empty($data['nik']) || empty($data['nama'])) {
+                continue;
+            }
+            $this->push($data);
+            $pushed++;
+        }
+
+        $this->sendSyncLog('push', $pushed, 'success');
+
+        return $pushed;
+    }
+
+    private function upsertKeluarga(array $kk, ?int $idCluster, int $configId): void
+    {
+        $noKk = trim((string) $kk['no_kk']);
+        $data = [
+            'id_cluster' => $idCluster,
+            'alamat'     => $kk['alamat'] ?? null,
+            'tgl_daftar' => $this->toDateTime($kk['tgl_daftar'] ?? null) ?? date('Y-m-d H:i:s'),
+            'config_id'  => $configId,
+        ];
+
+        $existing = DB::table('tweb_keluarga')
+            ->where('no_kk', $noKk)
+            ->where('config_id', $configId)
+            ->first();
+
+        if ($existing) {
+            DB::table('tweb_keluarga')->where('id', $existing->id)->update($data);
+        } else {
+            $data['no_kk'] = $noKk;
+            DB::table('tweb_keluarga')->insert($data);
+        }
+    }
+
+    private function upsertPenduduk(array $row, ?int $idCluster, ?int $idKk, int $configId): void
+    {
+        $nik = trim((string) $row['nik']);
+
+        // Pastikan nilai integer valid (bukan '') agar lolos MySQL strict mode
+        $data = [
+            'nama'                 => $row['nama'] ?? '',
+            'id_kk'                => $idKk,
+            'kk_level'             => $this->toIntDefault($row['kk_level'] ?? null, 0),
+            'sex'                  => $this->toIntDefault($row['sex'] ?? null, 1),
+            'tempatlahir'          => $row['tempatlahir'] ?? '',
+            'tanggallahir'         => $this->toDate($row['tanggallahir'] ?? null),
+            'agama_id'             => $this->toNullableInt($row['agama_id'] ?? null),
+            'pendidikan_kk_id'     => $this->toNullableInt($row['pendidikan_kk_id'] ?? null),
+            'pendidikan_sedang_id' => $this->toNullableInt($row['pendidikan_sedang_id'] ?? null),
+            'pekerjaan_id'         => $this->toNullableInt($row['pekerjaan_id'] ?? null),
+            'status_kawin'         => $this->toNullableInt($row['status_kawin'] ?? null),
+            'warganegara_id'       => $this->toIntDefault($row['warganegara_id'] ?? null, 1),
+            'golongan_darah_id'    => $this->toNullableInt($row['golongan_darah_id'] ?? null),
+            'ayah_nik'             => $row['ayah_nik'] ?? null,
+            'nama_ayah'            => $row['nama_ayah'] ?? '',
+            'ibu_nik'              => $row['ibu_nik'] ?? null,
+            'nama_ibu'             => $row['nama_ibu'] ?? '',
+            'id_cluster'           => $idCluster,
+            'alamat_sekarang'      => $row['alamat_sekarang'] ?? null,
+            'telepon'              => $row['telepon'] ?? null,
+            'email'                => $row['email'] ?? null,
+            'status'               => $this->toIntDefault($row['status'] ?? null, 1),
+            'status_dasar'         => $this->toIntDefault($row['status_dasar'] ?? null, 1),
+            'updated_at'           => date('Y-m-d H:i:s'),
+            'config_id'            => $configId,
+        ];
+
+        $existing = DB::table('tweb_penduduk')
+            ->where('nik', $nik)
+            ->where('config_id', $configId)
+            ->first();
+
+        // Hindari duplicate entry pada unique key (config_id, email)
+        if (! empty($data['email'])) {
+            $emailQuery = DB::table('tweb_penduduk')
+                ->where('config_id', $configId)
+                ->where('email', $data['email']);
+
+            if ($existing) {
+                $emailQuery->where('id', '!=', $existing->id);
+            }
+
+            if ($emailQuery->exists()) {
+                $data['email'] = null;
+            }
+        }
+
+        if ($existing) {
+            DB::table('tweb_penduduk')->where('id', $existing->id)->update($data);
+        } else {
+            $data['nik']        = $nik;
+            $data['created_at'] = date('Y-m-d H:i:s');
+            DB::table('tweb_penduduk')->insert($data);
+        }
+    }
+
+    private function ensureCluster(array $row, int $configId): ?int
+    {
+        $dusun = trim((string) ($row['dusun'] ?? ''));
+        $rw    = trim((string) ($row['rw'] ?? ''));
+        $rt    = trim((string) ($row['rt'] ?? ''));
+
+        if ($dusun === '' && $rw === '' && $rt === '') {
+            return null;
+        }
+
+        $dusun = $dusun !== '' ? $dusun : '-';
+        $rw    = $rw !== '' ? $rw : '0';
+        $rt    = $rt !== '' ? $rt : '0';
+
+        $existing = DB::table('tweb_wil_clusterdesa')
+            ->where('config_id', $configId)
+            ->where('dusun', $dusun)
+            ->where('rw', $rw)
+            ->where('rt', $rt)
+            ->first();
+
+        if ($existing) {
+            return (int) $existing->id;
+        }
+
+        return (int) DB::table('tweb_wil_clusterdesa')->insertGetId([
+            'config_id' => $configId,
+            'dusun'     => $dusun,
+            'rw'        => $rw,
+            'rt'        => $rt,
+        ]);
+    }
+
+    private function resolveKeluargaId(?string $noKk, int $configId): ?int
+    {
+        $noKk = trim((string) $noKk);
+        if ($noKk === '') {
+            return null;
+        }
+
+        $existing = DB::table('tweb_keluarga')
+            ->where('no_kk', $noKk)
+            ->where('config_id', $configId)
+            ->first();
+
+        return $existing ? (int) $existing->id : null;
+    }
+
+    private function sendSyncLog(string $direction, int $total, string $status, ?string $error = null, ?string $lastSyncAt = null): void
+    {
+        try {
+            $this->client()->post('/api/v1/sync-logs', [
+                'kode_desa'     => $this->getKodeDesa(),
+                'direction'     => $direction,
+                'total_synced'  => $total,
+                'status'        => $status,
+                'error_message' => $error,
+                'last_sync_at'  => $lastSyncAt ?? date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // Jangan gagalkan proses utama hanya karena log gagal terkirim
+        }
+    }
+
+    private function client()
+    {
+        return Http::baseUrl(rtrim((string) $this->config['base_url'], '/'))
+            ->withToken((string) $this->config['token'])
+            ->acceptJson()
+            ->timeout((int) ($this->config['timeout'] ?? 15));
+    }
+
+    private function assertConfigured(): void
+    {
+        if (! $this->isEnabled()) {
+            throw new RuntimeException('Konfigurasi Gudang Penduduk belum aktif. Salin desa/config/gudang_penduduk.example.php menjadi desa/config/gudang_penduduk.php.');
+        }
+    }
+
+    private function toNullableInt($val): ?int
+    {
+        if ($val === null || $val === '') {
+            return null;
+        }
+
+        return is_numeric($val) ? (int) $val : null;
+    }
+
+    private function toIntDefault($val, int $default): int
+    {
+        $int = $this->toNullableInt($val);
+        return $int === null ? $default : $int;
+    }
+
+    private function toDate($val): ?string
+    {
+        if (empty($val)) {
+            return null;
+        }
+
+        $ts = strtotime((string) $val);
+        return $ts === false ? null : date('Y-m-d', $ts);
+    }
+
+    private function toDateTime($val): ?string
+    {
+        if (empty($val)) {
+            return null;
+        }
+
+        $ts = strtotime((string) $val);
+        return $ts === false ? null : date('Y-m-d H:i:s', $ts);
+    }
+}

@@ -213,6 +213,32 @@
                 icon="fa fa-arrow-circle-down"
                 type="bg-navy"
             />
+            @if (can('u'))
+                @php
+                    $listGudang = [
+                        [
+                            'url' => 'gudang_penduduk/sync',
+                            'judul' => 'Tarik dari Gudang (Pull)',
+                            'icon' => 'fa fa-cloud-download',
+                            'modal' => false,
+                            'target' => false
+                        ],
+                        [
+                            'url' => 'gudang_penduduk/push_all',
+                            'judul' => 'Kirim ke Gudang (Push)',
+                            'icon' => 'fa fa-cloud-upload',
+                            'modal' => false,
+                            'target' => false
+                        ]
+                    ];
+                @endphp
+                <x-split-button
+                    judul="Sinkron Gudang"
+                    :list="$listGudang"
+                    icon="fa fa-refresh"
+                    type="btn-warning"
+                />
+            @endif
             @if ($disableFilter)
                 <x-btn-button
                     url="penduduk"

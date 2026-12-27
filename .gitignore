@@ -10,6 +10,11 @@ sftp-config.json
 /.htaccess
 *.sql
 *.sql.gz
+.env
+**/.env
+.env.*
+!**/.env.example
+!.env.example
 mitra
 generate-route.php
 index.php

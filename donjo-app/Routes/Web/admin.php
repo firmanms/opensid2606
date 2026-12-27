@@ -180,6 +180,12 @@ Route::group('status_desa', static function (): void {
     Route::get('/navigasi/{navigasi}', 'Status_desa@navigasi')->name('status_desa.navigasi');
 });
 
+// Sinkronisasi Gudang Data Penduduk (Node.js REST API)
+Route::group('gudang_penduduk', static function (): void {
+    Route::get('sync', 'Gudang_penduduk@sync')->name('gudang_penduduk.sync');
+    Route::get('push_all', 'Gudang_penduduk@push_all')->name('gudang_penduduk.push_all');
+});
+
 // Kependudukan > Penduduk
 Route::group('penduduk', static function (): void {
     Route::get('', 'Penduduk@index');
