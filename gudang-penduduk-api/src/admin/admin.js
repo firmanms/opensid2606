@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id);
 
 const MODULES = {
-  'mod-dashboard': { title: 'Dashboard', subtitle: 'Ringkasan status Gudang Data Penduduk' },
+  'mod-dashboard': { title: 'Dashboard', subtitle: 'Ringkasan status DataHub Penduduk' },
   'mod-desa': { title: 'Akses Desa & Token', subtitle: 'Kelola klien API desa dan token autentikasi' },
   'mod-penduduk': { title: 'Data Penduduk', subtitle: 'Data penduduk terenkripsi dari seluruh desa' },
   'mod-duplikat': { title: 'NIK Duplikat Lintas Desa', subtitle: 'Monitoring NIK yang tercatat di lebih dari satu desa' },

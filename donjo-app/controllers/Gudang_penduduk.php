@@ -50,9 +50,9 @@ class Gudang_penduduk extends Admin_Controller
                 'timeout'  => (int) $this->input->post('timeout'),
             ]);
 
-            redirect_with('success', 'Pengaturan Gudang Penduduk berhasil disimpan ke desa/config/gudang_penduduk.json.', 'penduduk');
+            redirect_with('success', 'Pengaturan DataHub Penduduk berhasil disimpan ke desa/config/gudang_penduduk.json.', 'penduduk');
         } catch (Throwable $e) {
-            redirect_with('error', 'Gagal menyimpan pengaturan Gudang Penduduk: ' . $e->getMessage(), 'penduduk');
+            redirect_with('error', 'Gagal menyimpan pengaturan DataHub Penduduk: ' . $e->getMessage(), 'penduduk');
         }
     }
 
@@ -67,13 +67,13 @@ class Gudang_penduduk extends Admin_Controller
             $result  = $service->pull();
 
             $pesan = sprintf(
-                'Sinkronisasi Gudang Penduduk berhasil: %d KK dan %d penduduk diperbarui.',
+                'Sinkronisasi DataHub Penduduk berhasil: %d KK dan %d penduduk diperbarui.',
                 $result['keluarga'],
                 $result['penduduk']
             );
             redirect_with('success', $pesan, 'penduduk');
         } catch (Throwable $e) {
-            redirect_with('error', 'Sinkronisasi Gudang Penduduk gagal: ' . $e->getMessage(), 'penduduk');
+            redirect_with('error', 'Sinkronisasi DataHub Penduduk gagal: ' . $e->getMessage(), 'penduduk');
         }
     }
 
@@ -87,9 +87,9 @@ class Gudang_penduduk extends Admin_Controller
             $service = new GudangPendudukService();
             $total   = $service->pushAll();
 
-            redirect_with('success', "Berhasil mengirim {$total} data penduduk ke Gudang Penduduk.", 'penduduk');
+            redirect_with('success', "Berhasil mengirim {$total} data penduduk ke DataHub Penduduk.", 'penduduk');
         } catch (Throwable $e) {
-            redirect_with('error', 'Kirim data ke Gudang Penduduk gagal: ' . $e->getMessage(), 'penduduk');
+            redirect_with('error', 'Kirim data ke DataHub Penduduk gagal: ' . $e->getMessage(), 'penduduk');
         }
     }
 }

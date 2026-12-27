@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin Gudang Penduduk</title>
+  <title>Admin DataHub Penduduk</title>
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
   <div id="login-wrap" class="login-wrap" hidden>
     <form id="login" class="login-card">
-      <div class="brand-badge">GP</div>
+      <div class="brand-badge">DH</div>
       <small class="eyebrow">ADMINISTRATOR API</small>
-      <h1>Gudang Penduduk</h1>
+      <h1>DataHub Penduduk</h1>
       <p class="subtitle">Masuk untuk mengelola akses desa, data penduduk, dan monitoring sinkronisasi.</p>
       <label>Nama pengguna
         <input name="username" autocomplete="username" required placeholder="admin">
@@ -33,9 +33,9 @@
   <div id="app" class="app-shell" hidden>
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <span class="brand-badge">GP</span>
+        <span class="brand-badge">DH</span>
         <div>
-          <strong>Gudang Penduduk</strong>
+          <strong>DataHub Penduduk</strong>
           <small>Single Source of Truth</small>
         </div>
       </div>
@@ -122,7 +122,7 @@
           <div class="split-grid">
             <form id="create" class="card">
               <h2>Daftarkan Desa Baru</h2>
-              <p class="muted">Generate token API baru untuk menghubungkan OpenSID desa ke Gudang.</p>
+              <p class="muted">Generate token API baru untuk menghubungkan OpenSID desa ke DataHub.</p>
               <label>Kode Desa (10 digit Kemendagri)
                 <input name="kode" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required placeholder="Contoh: 3204272002">
               </label>
@@ -180,7 +180,7 @@
             <div class="card-head">
               <h2>Info NIK Duplikat Lintas Desa <small id="duplikat-count" class="muted"></small></h2>
             </div>
-            <p class="muted">Daftar NIK yang tercatat di lebih dari satu desa. Data tetap diterima oleh Gudang dan ditampilkan di sini untuk verifikasi.</p>
+            <p class="muted">Daftar NIK yang tercatat di lebih dari satu desa. Data tetap diterima oleh DataHub dan ditampilkan di sini untuk verifikasi.</p>
             <div class="table-wrap">
               <table>
                 <thead>

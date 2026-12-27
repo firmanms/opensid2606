@@ -214,14 +214,14 @@
         $listGudang = [
         [
         'url' => 'gudang_penduduk/sync',
-        'judul' => 'Tarik dari Gudang (Pull)',
+        'judul' => 'Tarik dari DataHub (Pull)',
         'icon' => 'fa fa-cloud-download',
         'modal' => false,
         'target' => false
         ],
         [
         'url' => 'gudang_penduduk/push_all',
-        'judul' => 'Kirim ke Gudang (Push)',
+        'judul' => 'Kirim ke DataHub (Push)',
         'icon' => 'fa fa-cloud-upload',
         'modal' => false,
         'target' => false
@@ -239,7 +239,7 @@
         ];
         @endphp
         <x-split-button
-            judul="Sinkron Gudang"
+            judul="Sinkron DataHub"
             :list="$listGudang"
             icon="fa fa-refresh"
             type="btn-warning" />
@@ -249,7 +249,7 @@
                     <input type="hidden" name="{{ get_instance()->security->get_csrf_token_name() }}" value="{{ get_instance()->security->get_csrf_hash() }}">
                     <div class="modal-header">
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                        <h4 class="modal-title" id="modalGudangConfigLabel"><i class="fa fa-cog"></i> Pengaturan Gudang Penduduk</h4>
+                        <h4 class="modal-title" id="modalGudangConfigLabel"><i class="fa fa-cog"></i> Pengaturan DataHub Penduduk</h4>
                     </div>
                     <div class="modal-body">
                         <div class="form-group">
@@ -264,7 +264,7 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Base URL API Gudang</label>
+                            <label>Base URL API DataHub</label>
                             <input type="url" name="base_url" id="gudang_base_url" class="form-control" required placeholder="http://127.0.0.1:3001">
                         </div>
                         <div class="form-group">
