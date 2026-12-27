@@ -60,3 +60,14 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3001/api/v1/penduduk/upser
 1. Salin `desa/config/gudang_penduduk.example.php` menjadi `desa/config/gudang_penduduk.php`.
 2. Buka menu **Kependudukan > Penduduk** di OpenSID.
 3. Klik tombol **Sinkron Gudang**.
+
+## Admin Gudang
+
+Atur ADMIN_USERNAME dan ADMIN_PASSWORD (minimal 12 karakter acak) di .env lalu jalankan ulang server.
+Buka http://127.0.0.1:3001/admin/ dan jawab CAPTCHA hitung yang berlaku dua menit.
+Sesi berlaku 30 menit dan berakhir saat server dimulai ulang.
+
+Isi kode desa 10 digit dan nama desa, lalu klik **Tambah Desa & Generate Token**.
+Salin token sebelum menutup dialog dan gunakan sebagai token pada konfigurasi Gudang di OpenSID desa terkait.
+Database hanya menyimpan hash token. Pendaftaran ini membuat akun API tanpa menambah data wilayah atau penduduk.
+Untuk akses jarak jauh gunakan HTTPS dan pastikan .env tidak dapat diakses melalui web.

@@ -1,7 +1,18 @@
 const express = require('express');
 const pool = require('../db');
+const { decrypt } = require('../utils/crypto');
 
 const router = express.Router();
+
+function formatKeluargaRow(row) {
+  const out = { ...row };
+  if (out.no_kk_encrypted) {
+    out.no_kk = decrypt(out.no_kk_encrypted);
+  }
+  delete out.no_kk_encrypted;
+  delete out.no_kk_hash;
+  return out;
+}
 
 // GET /api/v1/keluarga?kode_desa=...&updated_since=...
 router.get('/', async (req, res) => {
@@ -40,7 +51,7 @@ router.get('/', async (req, res) => {
       success: true,
       kode_desa: kodeDesa,
       count: rows.length,
-      data: rows,
+      data: rows.map(formatKeluargaRow),
     });
   } catch (err) {
     console.error('[GET /keluarga]', err);

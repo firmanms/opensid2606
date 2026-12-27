@@ -1,7 +1,23 @@
 const express = require('express');
 const pool = require('../db');
+const { encrypt, decrypt, blindIndex } = require('../utils/crypto');
 
 const router = express.Router();
+
+function formatPendudukRow(row) {
+  const out = { ...row };
+  if (out.nik_encrypted) {
+    out.nik = decrypt(out.nik_encrypted);
+  }
+  if (out.no_kk_encrypted) {
+    out.no_kk = decrypt(out.no_kk_encrypted);
+  }
+  delete out.nik_encrypted;
+  delete out.nik_hash;
+  delete out.no_kk_encrypted;
+  delete out.no_kk_hash;
+  return out;
+}
 
 function toNullableInt(val) {
   if (val === undefined || val === null || val === '') return null;
@@ -59,8 +75,8 @@ router.get('/', async (req, res) => {
       success: true,
       kode_desa: kodeDesa,
       count: rows.length,
-      server_time: new Date().toISOString().slice(0, 19).replace('T', ' '),
-      data: rows,
+      server_time: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }),
+      data: rows.map(formatPendudukRow),
     });
   } catch (err) {
     console.error('[GET /penduduk]', err);
@@ -76,22 +92,23 @@ router.get('/:nik', async (req, res) => {
       return res.status(400).json({ success: false, message: 'NIK wajib diisi.' });
     }
 
+    const nikHash = blindIndex(nik);
     const [rows] = await pool.execute(
       `
       SELECT p.*, w.kode_wilayah, w.dusun, w.rw, w.rt
       FROM master_penduduk p
       LEFT JOIN master_wilayah w ON w.id = p.id_wilayah
-      WHERE p.nik = ? AND p.deleted_at IS NULL
+      WHERE (p.nik_hash = ? OR p.nik = ?) AND p.deleted_at IS NULL
       LIMIT 1
       `,
-      [nik]
+      [nikHash, nik]
     );
 
     if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Penduduk tidak ditemukan.' });
     }
 
-    return res.json({ success: true, data: rows[0] });
+    return res.json({ success: true, data: formatPendudukRow(rows[0]) });
   } catch (err) {
     console.error('[GET /penduduk/:nik]', err);
     return res.status(500).json({ success: false, message: err.message });
@@ -145,27 +162,37 @@ router.post('/upsert', async (req, res) => {
 
     // 2. Pastikan KK tersedia jika no_kk dikirim
     const noKk = toNullableString(payload.no_kk);
+    const nikEncrypted = encrypt(nik);
+    const nikHash = blindIndex(nik);
+    const noKkEncrypted = noKk ? encrypt(noKk) : null;
+    const noKkHash = noKk ? blindIndex(noKk) : null;
+
     if (noKk) {
       await conn.execute(
-        `INSERT INTO master_keluarga (no_kk, id_wilayah, alamat, source_desa)
-         VALUES (?, ?, ?, ?)
+        `INSERT INTO master_keluarga (no_kk, no_kk_encrypted, no_kk_hash, id_wilayah, alamat, source_desa)
+         VALUES (NULL, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE
+           no_kk = NULL,
+           no_kk_encrypted = VALUES(no_kk_encrypted),
+           no_kk_hash = VALUES(no_kk_hash),
            id_wilayah = COALESCE(VALUES(id_wilayah), id_wilayah),
            alamat = COALESCE(VALUES(alamat), alamat),
            source_desa = COALESCE(VALUES(source_desa), source_desa)`,
-        [noKk, idWilayah, toNullableString(payload.alamat_sekarang), kodeDesa]
+        [noKkEncrypted, noKkHash, idWilayah, toNullableString(payload.alamat_sekarang), kodeDesa]
       );
     }
 
     // 3. Cek apakah sudah ada untuk menentukan jenis mutasi
     const [existing] = await conn.execute(
-      'SELECT id, version FROM master_penduduk WHERE nik = ? LIMIT 1',
-      [nik]
+      'SELECT id, version FROM master_penduduk WHERE nik_hash = ? OR nik = ? LIMIT 1',
+      [nikHash, nik]
     );
 
     const record = [
-      nik,
-      noKk,
+      nikEncrypted,
+      nikHash,
+      noKkEncrypted,
+      noKkHash,
       nama,
       toNullableInt(payload.sex),
       toNullableString(payload.tempatlahir),
@@ -193,15 +220,20 @@ router.post('/upsert', async (req, res) => {
 
     await conn.execute(
       `INSERT INTO master_penduduk (
-        nik, no_kk, nama, sex, tempatlahir, tanggallahir,
+        nik, nik_encrypted, nik_hash, no_kk, no_kk_encrypted, no_kk_hash, nama, sex, tempatlahir, tanggallahir,
         agama_id, pendidikan_kk_id, pendidikan_sedang_id, pekerjaan_id,
         status_kawin, kk_level, warganegara_id, golongan_darah_id,
         ayah_nik, nama_ayah, ibu_nik, nama_ibu,
         id_wilayah, alamat_sekarang, telepon, email,
         status, status_dasar, source_desa
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (NULL, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
-        no_kk = VALUES(no_kk),
+        nik = NULL,
+        nik_encrypted = VALUES(nik_encrypted),
+        nik_hash = VALUES(nik_hash),
+        no_kk = NULL,
+        no_kk_encrypted = VALUES(no_kk_encrypted),
+        no_kk_hash = VALUES(no_kk_hash),
         nama = VALUES(nama),
         sex = VALUES(sex),
         tempatlahir = VALUES(tempatlahir),
@@ -250,7 +282,7 @@ router.post('/upsert', async (req, res) => {
     return res.status(existing.length ? 200 : 201).json({
       success: true,
       action: existing.length ? 'updated' : 'created',
-      data: saved[0],
+      data: formatPendudukRow(saved[0]),
     });
   } catch (err) {
     await conn.rollback();

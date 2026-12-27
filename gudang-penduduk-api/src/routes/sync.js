@@ -29,7 +29,7 @@ router.post('/', async (req, res) => {
     const direction = body.direction === 'push' ? 'push' : 'pull';
     const status = body.status === 'failed' ? 'failed' : 'success';
     const totalSynced = Number(body.total_synced || 0);
-    const lastSyncAt = body.last_sync_at || new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const lastSyncAt = body.last_sync_at || new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' });
     const errorMessage = body.error_message || null;
 
     const [result] = await pool.execute(

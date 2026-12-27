@@ -16,6 +16,47 @@ class Gudang_penduduk extends Admin_Controller
     }
 
     /**
+     * Ambil konfigurasi Gudang Penduduk saat ini (JSON, tanpa token asli).
+     * URL: /index.php/gudang_penduduk/config
+     */
+    public function get_config(): void
+    {
+        $service = new GudangPendudukService();
+        $cfg     = $service->getConfig();
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode([
+                'enabled'   => ! empty($cfg['enabled']),
+                'base_url'  => (string) ($cfg['base_url'] ?? 'http://127.0.0.1:3001'),
+                'has_token' => ! empty($cfg['token']),
+                'timeout'   => (int) ($cfg['timeout'] ?? 15),
+                'kode_desa' => $service->getKodeDesa(),
+            ]));
+    }
+
+    /**
+     * Simpan konfigurasi Gudang Penduduk ke desa/config/gudang_penduduk.json.
+     * URL: /index.php/gudang_penduduk/save_config (POST)
+     */
+    public function save_config(): void
+    {
+        try {
+            $service = new GudangPendudukService();
+            $service->saveConfig([
+                'enabled'  => $this->input->post('enabled') === '1',
+                'base_url' => (string) $this->input->post('base_url'),
+                'token'    => (string) $this->input->post('token'),
+                'timeout'  => (int) $this->input->post('timeout'),
+            ]);
+
+            redirect_with('success', 'Pengaturan Gudang Penduduk berhasil disimpan ke desa/config/gudang_penduduk.json.', 'penduduk');
+        } catch (Throwable $e) {
+            redirect_with('error', 'Gagal menyimpan pengaturan Gudang Penduduk: ' . $e->getMessage(), 'penduduk');
+        }
+    }
+
+    /**
      * Tarik data penduduk dari REST API Gudang Penduduk ke database lokal OpenSID.
      * URL: /index.php/gudang_penduduk/sync
      */

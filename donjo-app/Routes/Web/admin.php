@@ -182,6 +182,8 @@ Route::group('status_desa', static function (): void {
 
 // Sinkronisasi Gudang Data Penduduk (Node.js REST API)
 Route::group('gudang_penduduk', static function (): void {
+    Route::get('config', 'Gudang_penduduk@get_config')->name('gudang_penduduk.config');
+    Route::post('save_config', 'Gudang_penduduk@save_config')->name('gudang_penduduk.save_config');
     Route::get('sync', 'Gudang_penduduk@sync')->name('gudang_penduduk.sync');
     Route::get('push_all', 'Gudang_penduduk@push_all')->name('gudang_penduduk.push_all');
 });
@@ -1878,7 +1880,7 @@ Route::group('mailbox', static function (): void {
     Route::get('/detail/{kat}/{id}', 'Mailbox@detail')->name('mailbox.detail');
     Route::get('/list_pendaftar_mandiri_ajax', 'Mailbox@list_pendaftar_mandiri_ajax')->name('mailbox.list_pendaftar_mandiri_ajax');
     Route::match(['GET', 'POST'], '/delete/{kat}/{id?}', 'Mailbox@delete')->name('mailbox.delete');
-    Route::get('/clear', static fn () => redirect(route('mailbox.index')))->name('mailbox.clear');
+    Route::get('/clear', static fn() => redirect(route('mailbox.index')))->name('mailbox.clear');
     Route::get('/{id?}', 'Mailbox@index')->name('mailbox.index')->param('id', 1);
 });
 

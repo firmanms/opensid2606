@@ -12,8 +12,12 @@ class GudangPendudukService
 {
     private array $config;
 
+    private string $jsonConfigFile;
+
     public function __construct(?array $config = null)
     {
+        $this->jsonConfigFile = FCPATH . 'desa/config/gudang_penduduk.json';
+
         if ($config !== null) {
             $this->config = $config;
             return;
@@ -22,7 +26,10 @@ class GudangPendudukService
         $desaConfigFile = FCPATH . 'desa/config/gudang_penduduk.php';
         $exampleFile    = FCPATH . 'desa/config/gudang_penduduk.example.php';
 
-        if (is_file($desaConfigFile)) {
+        if (is_file($this->jsonConfigFile)) {
+            $decoded = json_decode((string) file_get_contents($this->jsonConfigFile), true);
+            $loaded  = is_array($decoded) ? $decoded : [];
+        } elseif (is_file($desaConfigFile)) {
             $loaded = require $desaConfigFile;
         } elseif (is_file($exampleFile)) {
             $loaded = require $exampleFile;
@@ -31,12 +38,39 @@ class GudangPendudukService
         }
 
         $this->config = array_merge([
-            'enabled'   => false,
-            'base_url'  => 'http://127.0.0.1:3001',
-            'token'     => '',
-            'kode_desa' => '',
-            'timeout'   => 15,
+            'enabled'  => false,
+            'base_url' => 'http://127.0.0.1:3001',
+            'token'    => '',
+            'timeout'  => 15,
         ], is_array($loaded) ? $loaded : []);
+    }
+
+    public function getConfig(): array
+    {
+        return $this->config;
+    }
+
+    public function saveConfig(array $input): void
+    {
+        $newToken = trim((string) ($input['token'] ?? ''));
+        $config   = [
+            'enabled'  => ! empty($input['enabled']),
+            'base_url' => rtrim(trim((string) ($input['base_url'] ?? 'http://127.0.0.1:3001')), '/'),
+            'token'    => $newToken !== '' ? $newToken : (string) ($this->config['token'] ?? ''),
+            'timeout'  => max(1, (int) ($input['timeout'] ?? 15)),
+        ];
+
+        $dir = dirname($this->jsonConfigFile);
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json === false || file_put_contents($this->jsonConfigFile, $json . PHP_EOL) === false) {
+            throw new RuntimeException('Gagal menyimpan file konfigurasi JSON ke desa/config/gudang_penduduk.json.');
+        }
+
+        $this->config = $config;
     }
 
     public function isEnabled(): bool
@@ -46,7 +80,16 @@ class GudangPendudukService
 
     public function getKodeDesa(): string
     {
-        return (string) ($this->config['kode_desa'] ?? '');
+        if (function_exists('identitas') && identitas() && ! empty(identitas()->kode_desa)) {
+            return (string) identitas()->kode_desa;
+        }
+
+        $kodeDesa = DB::table('config')->value('kode_desa');
+        if (! empty($kodeDesa)) {
+            return (string) $kodeDesa;
+        }
+
+        return '';
     }
 
     /**
@@ -64,7 +107,7 @@ class GudangPendudukService
         $query = array_filter([
             'kode_desa'     => $kodeDesa,
             'updated_since' => $updatedSince,
-        ], static fn ($v) => $v !== null && $v !== '');
+        ], static fn($v) => $v !== null && $v !== '');
 
         try {
             $kkResponse = $this->client()->get('/api/v1/keluarga', $query)->throw()->json();

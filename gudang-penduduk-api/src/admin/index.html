@@ -1,0 +1,38 @@
+﻿<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Gudang Penduduk</title>
+<link rel="stylesheet" href="admin.css">
+<header><strong><span>▤</span> Gudang Penduduk</strong><button hidden id="logout">Keluar</button></header>
+<main>
+<form id="login" hidden>
+<small>ADMINISTRATOR API</small>
+<h1>Masuk ke Gudang</h1>
+<label>Nama pengguna<input name="username" autocomplete="username" required></label>
+<label>Kata sandi<input name="password" type="password" autocomplete="current-password" required></label>
+<label for="answer">Hitung hasil CAPTCHA</label>
+<div class="row"><img id="quiz" width="160" height="48" alt="Soal CAPTCHA"><button type="button" id="refresh">↻ Ganti soal</button></div>
+<input id="answer" name="answer" inputmode="numeric" required placeholder="Jawaban">
+<button class="primary">Masuk</button>
+</form>
+<section hidden id="dashboard">
+<small>ADMINISTRASI API</small><h1>Akses desa</h1>
+<div class="grid">
+<form id="create">
+<h2>Daftarkan desa</h2>
+<label>Kode desa<input name="kode" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required placeholder="10 digit"></label>
+<label>Nama desa<input name="nama" maxlength="150" required placeholder="Nama lengkap desa"></label>
+<button class="primary">Tambah Desa &amp; Generate Token</button>
+</form>
+<article><h2>Desa terdaftar <small id="count"></small></h2><div id="list"></div></article>
+</div>
+</section>
+<p role="alert" id="error"></p>
+</main>
+<dialog id="result"><h2>Token berhasil dibuat</h2><b id="village"></b>
+<p>Simpan token sekarang. Setelah ditutup, token tidak bisa ditampilkan lagi.</p>
+<textarea readonly rows="4" aria-label="Token API" id="token"></textarea>
+<button id="copy">Salin token</button> <button id="done">Tutup</button></dialog>
+<script src="admin.js"></script>
+</html>
