@@ -6,6 +6,7 @@ const MODULES = {
   'mod-penduduk': { title: 'Data Penduduk', subtitle: 'Data penduduk terenkripsi dari seluruh desa' },
   'mod-duplikat': { title: 'NIK Duplikat Lintas Desa', subtitle: 'Monitoring NIK yang tercatat di lebih dari satu desa' },
   'mod-modul': { title: 'Data Modul Desa', subtitle: 'Identitas Desa, Program Bantuan, Pembangunan, dan Laporan APBDes' },
+  'mod-desa-detail': { title: 'Detail Desa', subtitle: 'Ringkasan seluruh data desa yang tersimpan di DataHub' },
 };
 
 function message(text) {
@@ -103,7 +104,9 @@ async function load(initial = false) {
 
       const sub = document.createElement('div');
       sub.className = 'entry-sub';
-      sub.textContent = row.kode_desa + (row.nama_kecamatan ? ' · Kec. ' + row.nama_kecamatan : '');
+      sub.textContent = row.kode_desa
+        + (row.nama_kecamatan ? ' · Kec. ' + row.nama_kecamatan : '')
+        + (row.domain_web ? ' · ' + row.domain_web : '');
 
       const syncInfo = document.createElement('div');
       syncInfo.className = 'entry-sync';
@@ -129,6 +132,12 @@ async function load(initial = false) {
       const actions = document.createElement('div');
       actions.className = 'btn-group';
 
+      const detailBtn = document.createElement('button');
+      detailBtn.type = 'button';
+      detailBtn.className = 'btn-primary btn-sm';
+      detailBtn.textContent = 'Detail';
+      detailBtn.onclick = () => openDesaDetail(row.kode_desa);
+
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn-ghost btn-sm';
@@ -140,6 +149,8 @@ async function load(initial = false) {
         if (nama === null || !nama.trim()) return;
         const kecamatan = prompt('Nama kecamatan (opsional):', row.nama_kecamatan || '');
         if (kecamatan === null) return;
+        const domain = prompt('Domain web (opsional):', row.domain_web || '');
+        if (domain === null) return;
         const aktif = confirm('Aktifkan akses desa ini? (OK = Aktif, Batal = Nonaktif)');
         try {
           await api('/admin/desa/update', {
@@ -147,6 +158,7 @@ async function load(initial = false) {
             new_kode: newKode.trim(),
             nama: nama.trim(),
             kecamatan: kecamatan.trim(),
+            domain: domain.trim(),
             is_active: aktif ? 1 : 0,
           });
           await load();
@@ -180,7 +192,7 @@ async function load(initial = false) {
         } catch (err) { message(err.message); }
       };
 
-      actions.append(editBtn, tokenBtn, delBtn);
+      actions.append(detailBtn, editBtn, tokenBtn, delBtn);
       side.append(status, actions);
       item.append(info, side);
       el('list').append(item);
@@ -331,6 +343,195 @@ function setPayloadView(mode) {
 el('btn-view-table').onclick = () => setPayloadView('table');
 el('btn-view-json').onclick = () => setPayloadView('json');
 el('payload-close').onclick = () => el('payload-dialog').close();
+el('btn-back-desa').onclick = () => switchModule('mod-desa');
+
+async function openDesaDetail(kodeDesa) {
+  try {
+    const res = await api('/admin/desa/' + encodeURIComponent(kodeDesa) + '/detail');
+    const d = res.desa;
+    MODULES['mod-desa-detail'].title = d.nama_desa;
+    MODULES['mod-desa-detail'].subtitle = `${d.kode_desa}${d.nama_kecamatan ? ' · Kec. ' + d.nama_kecamatan : ''}`;
+    switchModule('mod-desa-detail');
+
+    el('detail-desa-badge').className = 'badge ' + (d.is_active ? 'badge-ok' : 'badge-off');
+    el('detail-desa-badge').textContent = d.is_active ? 'Akses Aktif' : 'Nonaktif';
+
+    el('det-kpi-penduduk').textContent = res.counts.penduduk;
+    el('det-kpi-identitas').textContent = res.counts.identitas_desa;
+    el('det-kpi-bantuan').textContent = res.counts.program_bantuan;
+    el('det-kpi-pembangunan').textContent = res.counts.pembangunan;
+    el('det-kpi-apbdes').textContent = res.counts.laporan_apbdes;
+
+    // 1. Identitas Desa
+    const idWrap = el('det-identitas-body');
+    idWrap.replaceChildren();
+    const idItem = (res.modul['identitas-desa'] || [])[0];
+    if (!idItem) {
+      idWrap.textContent = 'Belum ada data Identitas Desa yang dikirim.';
+    } else {
+      const p = idItem.payload || {};
+      const tbl = document.createElement('table');
+      const tb = document.createElement('tbody');
+      const fields = [
+        ['Nama Desa', p.nama_desa],
+        ['Kode Desa', p.kode_desa],
+        ['Kepala Desa', p.nama_kepala_desa],
+        ['Kecamatan', p.nama_kecamatan],
+        ['Kabupaten', p.nama_kabupaten],
+        ['Provinsi', p.nama_propinsi],
+        ['Alamat Kantor', p.alamat_kantor],
+        ['Email / Telepon', [p.email_desa, p.telepon].filter(Boolean).join(' · ')],
+      ];
+      for (const [label, val] of fields) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.style.fontWeight = '600'; td1.style.width = '220px'; td1.textContent = label;
+        const td2 = document.createElement('td'); td2.textContent = val || '-';
+        tr.append(td1, td2);
+        tb.append(tr);
+      }
+      tbl.append(tb);
+      idWrap.append(tbl);
+    }
+
+    // 2. Penduduk
+    const pBody = el('det-penduduk-body');
+    pBody.replaceChildren();
+    for (const r of res.penduduk || []) {
+      const tr = document.createElement('tr');
+      for (const text of [
+        r.nik_masked, r.no_kk_masked, r.nama || '-',
+        r.sex === 1 ? 'L' : (r.sex === 2 ? 'P' : '-'),
+        [r.tempatlahir, r.tanggallahir].filter(Boolean).join(', ') || '-',
+        r.wilayah || '-',
+      ]) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      pBody.append(tr);
+    }
+
+    // 3. Program Bantuan
+    const bBody = el('det-bantuan-body');
+    bBody.replaceChildren();
+    for (const item of res.modul['program-bantuan'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+      const periode = [p.sdate, p.edate].filter(Boolean).join(' s/d ') || '-';
+      for (const text of [p.nama || '-', periode, p.ndesc || '-']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('program-bantuan', d.nama_desa, item));
+      bBody.append(tr);
+    }
+
+    // 4. Pembangunan
+    const pbBody = el('det-pembangunan-body');
+    pbBody.replaceChildren();
+    for (const item of res.modul['pembangunan'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+      for (const text of [p.judul || '-', p.lokasi || '-', p.anggaran || '-', p.tahun_anggaran || '-']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('pembangunan', d.nama_desa, item));
+      pbBody.append(tr);
+    }
+
+    // 5. Laporan APBDes
+    const apBody = el('det-apbdes-body');
+    apBody.replaceChildren();
+    for (const item of res.modul['laporan-apbdes'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+      for (const text of [p.judul || p.nama_file || '-', p.tahun || '-', p.semester || '-', item.updated_at || '-']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('laporan-apbdes', d.nama_desa, item));
+      apBody.append(tr);
+    }
+
+    // 6. Artikel
+    const arBody = el('det-artikel-body');
+    arBody.replaceChildren();
+    const baseDomain = (d.domain_web || '').replace(/\/+$/, '');
+    for (const item of res.modul['artikel'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+
+      const tdImg = document.createElement('td');
+      if (baseDomain && p.gambar) {
+        const img = document.createElement('img');
+        img.src = `${baseDomain}/desa/upload/artikel/sedang_${p.gambar}`;
+        img.alt = p.judul || 'Artikel';
+        img.style.width = '64px';
+        img.style.height = '44px';
+        img.style.objectFit = 'cover';
+        img.style.borderRadius = '6px';
+        img.onerror = () => {
+          if (!img.dataset.fallback) {
+            img.dataset.fallback = '1';
+            img.src = `${baseDomain}/desa/upload/artikel/${p.gambar}`;
+          } else {
+            tdImg.textContent = p.gambar;
+          }
+        };
+        tdImg.append(img);
+      } else {
+        tdImg.textContent = p.gambar || '-';
+      }
+      tr.append(tdImg);
+
+      for (const text of [p.judul || '-', p.tgl_upload || item.updated_at || '-', p.enabled == 1 ? 'Aktif' : 'Nonaktif']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('artikel', d.nama_desa, item));
+      arBody.append(tr);
+    }
+  } catch (err) { message(err.message); }
+}
+
+function makeDetailListRow(colSpan, payload) {
+  const tr = document.createElement('tr');
+  const td = document.createElement('td');
+  td.colSpan = colSpan;
+  td.style.background = '#f8fafc';
+  td.style.padding = '10px 14px';
+
+  const tbl = document.createElement('table');
+  tbl.style.width = '100%';
+  tbl.style.fontSize = '12px';
+  const tb = document.createElement('tbody');
+
+  for (const [k, v] of Object.entries(payload || {})) {
+    if (v === null || v === undefined || v === '') continue;
+    const r = document.createElement('tr');
+    const c1 = document.createElement('td');
+    c1.style.fontWeight = '600';
+    c1.style.width = '200px';
+    c1.style.padding = '4px 8px';
+    c1.textContent = k;
+    const c2 = document.createElement('td');
+    c2.style.padding = '4px 8px';
+    c2.textContent = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    r.append(c1, c2);
+    tb.append(r);
+  }
+
+  tbl.append(tb);
+  td.append(tbl);
+  tr.append(td);
+  return tr;
+}
+
+function makePayloadBtnCell(modul, namaDesa, item) {
+  const td = document.createElement('td');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-ghost btn-sm';
+  btn.textContent = 'Lihat Payload';
+  btn.onclick = () => openPayloadModal({ modul, nama_desa: namaDesa, record_key: item.record_key, payload: item.payload });
+  td.append(btn);
+  return td;
+}
 el('refresh').onclick = refresh;
 
 for (const form of document.forms) {

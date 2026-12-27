@@ -135,6 +135,9 @@
               <label>Nama Kecamatan (opsional)
                 <input name="kecamatan" maxlength="150" placeholder="Contoh: Cikancung">
               </label>
+              <label>Domain Web (opsional)
+                <input name="domain" maxlength="255" placeholder="Contoh: https://cikancung.desa.id">
+              </label>
               <button class="btn-primary full">Tambah Desa &amp; Generate Token</button>
             </form>
 
@@ -213,6 +216,7 @@
                 <option value="program-bantuan">Program Bantuan</option>
                 <option value="pembangunan">Pembangunan</option>
                 <option value="laporan-apbdes">Laporan APBDes</option>
+                <option value="artikel">Artikel</option>
               </select>
               <select id="filter-modul-desa"><option value="">Semua Desa</option></select>
               <button type="button" id="btn-cari-modul" class="btn-primary">Muat Data</button>
@@ -230,6 +234,77 @@
                   </tr>
                 </thead>
                 <tbody id="modul-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODUL 6: DETAIL 1 DESA -->
+        <section id="mod-desa-detail" class="module" hidden>
+          <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <button type="button" id="btn-back-desa" class="btn-ghost">← Kembali ke Daftar Desa</button>
+            <span id="detail-desa-badge" class="badge badge-ok"></span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card"><small>Penduduk</small><strong id="det-kpi-penduduk">0</strong><span>Total di DataHub</span></div>
+            <div class="kpi-card"><small>Identitas Desa</small><strong id="det-kpi-identitas">0</strong><span>Profil desa</span></div>
+            <div class="kpi-card"><small>Program Bantuan</small><strong id="det-kpi-bantuan">0</strong><span>Program terdaftar</span></div>
+            <div class="kpi-card"><small>Pembangunan</small><strong id="det-kpi-pembangunan">0</strong><span>Kegiatan</span></div>
+            <div class="kpi-card"><small>Laporan APBDes</small><strong id="det-kpi-apbdes">0</strong><span>Laporan</span></div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px">
+            <h2>Identitas Desa</h2>
+            <div id="det-identitas-body" class="table-wrap"></div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px">
+            <h2>Data Penduduk <small class="muted">(50 terbaru)</small></h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>NIK (Masked)</th><th>No KK (Masked)</th><th>Nama</th><th>L/P</th><th>TTL</th><th>Wilayah</th></tr></thead>
+                <tbody id="det-penduduk-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px">
+            <h2>Program Bantuan</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Nama Program</th><th>Periode</th><th>Keterangan</th><th>Aksi</th></tr></thead>
+                <tbody id="det-bantuan-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px">
+            <h2>Pembangunan</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Judul / Kegiatan</th><th>Lokasi</th><th>Anggaran</th><th>Tahun</th><th>Aksi</th></tr></thead>
+                <tbody id="det-pembangunan-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px">
+            <h2>Laporan APBDes</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Judul / Uraian</th><th>Tahun</th><th>Semester</th><th>Terakhir Update</th><th>Aksi</th></tr></thead>
+                <tbody id="det-apbdes-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Artikel</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Gambar</th><th>Judul</th><th>Tanggal Upload</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody id="det-artikel-body"></tbody>
               </table>
             </div>
           </div>

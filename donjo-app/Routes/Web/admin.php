@@ -187,6 +187,7 @@ Route::group('gudang_penduduk', static function (): void {
     Route::get('sync', 'Gudang_penduduk@sync')->name('gudang_penduduk.sync');
     Route::get('push_all', 'Gudang_penduduk@push_all')->name('gudang_penduduk.push_all');
     Route::get('push_modul/{modul}', 'Gudang_penduduk@push_modul')->name('gudang_penduduk.push_modul');
+    Route::get('cron_sync', 'Gudang_penduduk@cron_sync')->name('gudang_penduduk.cron_sync');
 });
 
 // Kependudukan > Penduduk

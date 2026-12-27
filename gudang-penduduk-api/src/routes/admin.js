@@ -17,7 +17,7 @@ setInterval(() => {
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' https: http: data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
   if (req.method === 'POST' && req.get('X-Gudang') !== 'admin') return res.sendStatus(403);
   next();
 });
@@ -85,6 +85,7 @@ router.get('/desa', async (req, res) => {
         c.kode_kecamatan,
         c.nama_desa,
         c.nama_kecamatan,
+        c.domain_web,
         c.is_active,
         s.direction AS last_direction,
         s.status AS last_sync_status,
@@ -102,17 +103,18 @@ router.get('/desa', async (req, res) => {
   }
 });
 router.post('/desa', async (req, res) => {
-  const { kode, nama, kecamatan } = req.body || {};
+  const { kode, nama, kecamatan, domain } = req.body || {};
   if (typeof kode !== 'string' || !/^\d{10}$/.test(kode) || typeof nama !== 'string' || !nama.trim() || nama.length > 150) {
     return res.status(400).json({ message: 'Isi kode 10 digit dan nama desa maksimal 150 karakter.' });
   }
   const token = random();
   const kodeKec = kode.slice(0, 6);
   const namaKec = typeof kecamatan === 'string' && kecamatan.trim() ? kecamatan.trim().slice(0, 150) : null;
+  const domainWeb = typeof domain === 'string' && domain.trim() ? domain.trim().slice(0, 255) : null;
   try {
     await pool.execute(
-      'INSERT INTO api_clients (kode_desa, kode_kecamatan, nama_desa, nama_kecamatan, api_token_hash) VALUES (?,?,?,?,?)',
-      [kode, kodeKec, nama.trim(), namaKec, hash(token).toString('hex')]
+      'INSERT INTO api_clients (kode_desa, kode_kecamatan, nama_desa, nama_kecamatan, domain_web, api_token_hash) VALUES (?,?,?,?,?,?)',
+      [kode, kodeKec, nama.trim(), namaKec, domainWeb, hash(token).toString('hex')]
     );
     res.status(201).json({ token });
   } catch (err) {
@@ -121,7 +123,7 @@ router.post('/desa', async (req, res) => {
   }
 });
 router.post('/desa/update', async (req, res) => {
-  const { kode, new_kode, nama, kecamatan, is_active } = req.body || {};
+  const { kode, new_kode, nama, kecamatan, domain, is_active } = req.body || {};
   const targetKode = typeof new_kode === 'string' && new_kode.trim() ? new_kode.trim() : kode;
   if (
     typeof kode !== 'string' || !/^\d{10}$/.test(kode) ||
@@ -134,9 +136,10 @@ router.post('/desa/update', async (req, res) => {
     const active = is_active ? 1 : 0;
     const kodeKec = targetKode.slice(0, 6);
     const namaKec = typeof kecamatan === 'string' && kecamatan.trim() ? kecamatan.trim().slice(0, 150) : null;
+    const domainWeb = typeof domain === 'string' && domain.trim() ? domain.trim().slice(0, 255) : null;
     const [result] = await pool.execute(
-      'UPDATE api_clients SET kode_desa = ?, kode_kecamatan = ?, nama_desa = ?, nama_kecamatan = ?, is_active = ? WHERE kode_desa = ?',
-      [targetKode, kodeKec, nama.trim(), namaKec, active, kode]
+      'UPDATE api_clients SET kode_desa = ?, kode_kecamatan = ?, nama_desa = ?, nama_kecamatan = ?, domain_web = ?, is_active = ? WHERE kode_desa = ?',
+      [targetKode, kodeKec, nama.trim(), namaKec, domainWeb, active, kode]
     );
     if (!result.affectedRows) return res.status(404).json({ message: 'Desa tidak ditemukan.' });
     res.sendStatus(204);
@@ -272,7 +275,7 @@ router.get('/penduduk/duplikat', async (req, res) => {
 
 router.get('/modul/:modul', async (req, res) => {
   const modul = String(req.params.modul || '').trim();
-  const allowed = new Set(['identitas-desa', 'program-bantuan', 'pembangunan', 'laporan-apbdes']);
+  const allowed = new Set(['identitas-desa', 'program-bantuan', 'pembangunan', 'laporan-apbdes', 'artikel']);
   if (!allowed.has(modul)) {
     return res.status(400).json({ message: 'Modul tidak dikenali.' });
   }
@@ -312,6 +315,93 @@ router.get('/modul/:modul', async (req, res) => {
   } catch (err) {
     console.error(`[GET /admin/modul/${modul}]`, err);
     res.status(500).json({ message: 'Data modul gagal dimuat.' });
+  }
+});
+
+router.get('/desa/:kode/detail', async (req, res) => {
+  const kode = String(req.params.kode || '').trim();
+  if (!/^\d{10}$/.test(kode)) {
+    return res.status(400).json({ message: 'Kode desa tidak valid.' });
+  }
+
+  try {
+    const [desaRows] = await pool.execute(
+      'SELECT kode_desa, kode_kecamatan, nama_desa, nama_kecamatan, domain_web, is_active FROM api_clients WHERE kode_desa = ? LIMIT 1',
+      [kode]
+    );
+    if (!desaRows.length) {
+      return res.status(404).json({ message: 'Desa tidak ditemukan.' });
+    }
+
+    const [[{ total_penduduk }]] = await pool.execute(
+      'SELECT COUNT(*) AS total_penduduk FROM master_penduduk WHERE source_desa = ? AND deleted_at IS NULL',
+      [kode]
+    );
+
+    const [pRows] = await pool.execute(
+      `SELECT p.id, p.nik, p.nik_encrypted, p.no_kk, p.no_kk_encrypted, p.nama, p.sex, p.tempatlahir, p.tanggallahir,
+              w.dusun, w.rw, w.rt
+       FROM master_penduduk p
+       LEFT JOIN master_wilayah w ON w.id = p.id_wilayah
+       WHERE p.source_desa = ? AND p.deleted_at IS NULL
+       ORDER BY p.updated_at DESC, p.id DESC
+       LIMIT 50`,
+      [kode]
+    );
+
+    const penduduk = pRows.map(row => {
+      const nik = row.nik_encrypted ? decrypt(row.nik_encrypted) : row.nik;
+      const noKk = row.no_kk_encrypted ? decrypt(row.no_kk_encrypted) : row.no_kk;
+      return {
+        id: row.id,
+        nik_masked: maskNumber(nik),
+        no_kk_masked: maskNumber(noKk),
+        nama: row.nama,
+        sex: row.sex,
+        tempatlahir: row.tempatlahir,
+        tanggallahir: row.tanggallahir,
+        wilayah: [row.dusun, row.rw ? 'RW ' + row.rw : '', row.rt ? 'RT ' + row.rt : ''].filter(Boolean).join(' '),
+      };
+    });
+
+    const [mRows] = await pool.execute(
+      'SELECT modul, record_key, payload, updated_at FROM master_modul_data WHERE kode_desa = ? ORDER BY updated_at DESC, id DESC',
+      [kode]
+    );
+
+    const grouped = {
+      'identitas-desa': [],
+      'program-bantuan': [],
+      'pembangunan': [],
+      'laporan-apbdes': [],
+      'artikel': [],
+    };
+    for (const r of mRows) {
+      let parsed = r.payload;
+      if (typeof parsed === 'string') {
+        try { parsed = JSON.parse(parsed); } catch { /* keep */ }
+      }
+      if (grouped[r.modul]) {
+        grouped[r.modul].push({ record_key: r.record_key, payload: parsed, updated_at: r.updated_at });
+      }
+    }
+
+    res.json({
+      desa: desaRows[0],
+      counts: {
+        penduduk: total_penduduk,
+        identitas_desa: grouped['identitas-desa'].length,
+        program_bantuan: grouped['program-bantuan'].length,
+        pembangunan: grouped['pembangunan'].length,
+        laporan_apbdes: grouped['laporan-apbdes'].length,
+        artikel: grouped['artikel'].length,
+      },
+      penduduk,
+      modul: grouped,
+    });
+  } catch (err) {
+    console.error(`[GET /admin/desa/${kode}/detail]`, err);
+    res.status(500).json({ message: 'Detail desa gagal dimuat.' });
   }
 });
 module.exports = router;

@@ -38,10 +38,12 @@ class GudangPendudukService
         }
 
         $this->config = array_merge([
-            'enabled'  => false,
-            'base_url' => 'http://127.0.0.1:3001',
-            'token'    => '',
-            'timeout'  => 15,
+            'enabled'           => false,
+            'base_url'          => 'http://127.0.0.1:3001',
+            'token'             => '',
+            'timeout'           => 15,
+            'auto_sync_enabled' => false,
+            'auto_sync_time'    => '01:00',
         ], is_array($loaded) ? $loaded : []);
     }
 
@@ -53,12 +55,18 @@ class GudangPendudukService
     public function saveConfig(array $input): void
     {
         $newToken = trim((string) ($input['token'] ?? ''));
-        $config   = [
-            'enabled'  => ! empty($input['enabled']),
-            'base_url' => rtrim(trim((string) ($input['base_url'] ?? 'http://127.0.0.1:3001')), '/'),
-            'token'    => $newToken !== '' ? $newToken : (string) ($this->config['token'] ?? ''),
-            'timeout'  => max(1, (int) ($input['timeout'] ?? 15)),
-        ];
+        $syncTime = trim((string) ($input['auto_sync_time'] ?? '01:00'));
+        if (! preg_match('/^\d{2}:\d{2}$/', $syncTime)) {
+            $syncTime = '01:00';
+        }
+        $config = array_merge($this->config, [
+            'enabled'           => ! empty($input['enabled']),
+            'base_url'          => rtrim(trim((string) ($input['base_url'] ?? 'http://127.0.0.1:3001')), '/'),
+            'token'             => $newToken !== '' ? $newToken : (string) ($this->config['token'] ?? ''),
+            'timeout'           => max(1, (int) ($input['timeout'] ?? 15)),
+            'auto_sync_enabled' => ! empty($input['auto_sync_enabled']),
+            'auto_sync_time'    => $syncTime,
+        ]);
 
         $dir = dirname($this->jsonConfigFile);
         if (! is_dir($dir)) {
@@ -286,6 +294,45 @@ class GudangPendudukService
     }
 
     /**
+     * Jalankan auto-sync harian sesuai jadwal di gudang_penduduk.json.
+     */
+    public function runAutoSync(bool $force = false): array
+    {
+        if (! $this->isEnabled() || empty($this->config['auto_sync_enabled'])) {
+            return ['ran' => false, 'reason' => 'Auto-sync nonaktif'];
+        }
+
+        $today      = date('Y-m-d');
+        $targetHour = substr((string) ($this->config['auto_sync_time'] ?? '01:00'), 0, 2);
+
+        if (! $force) {
+            if (($this->config['last_auto_sync_date'] ?? '') === $today) {
+                return ['ran' => false, 'reason' => 'Sudah dijalankan hari ini'];
+            }
+            if (date('H') !== $targetHour) {
+                return ['ran' => false, 'reason' => "Belum waktunya (target jam {$targetHour}:00)"];
+            }
+        }
+
+        $results = [
+            'penduduk'        => $this->pushAll(),
+            'identitas-desa'  => $this->pushModul('identitas-desa'),
+            'program-bantuan' => $this->pushModul('program-bantuan'),
+            'pembangunan'     => $this->pushModul('pembangunan'),
+            'laporan-apbdes'  => $this->pushModul('laporan-apbdes'),
+            'artikel'         => $this->pushModul('artikel'),
+        ];
+
+        $this->config['last_auto_sync_date'] = $today;
+        $json = json_encode($this->config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json !== false && is_file($this->jsonConfigFile)) {
+            @file_put_contents($this->jsonConfigFile, $json . PHP_EOL);
+        }
+
+        return ['ran' => true, 'results' => $results];
+    }
+
+    /**
      * Kirim data modul lain (identitas-desa, program-bantuan, pembangunan, laporan-apbdes) ke DataHub.
      */
     public function pushModul(string $modul): int
@@ -297,6 +344,7 @@ class GudangPendudukService
             'program-bantuan' => 'program',
             'pembangunan'     => 'pembangunan',
             'laporan-apbdes'  => 'laporan_sinkronisasi',
+            'artikel'         => 'artikel',
         ];
 
         if (! isset($tableMap[$modul])) {

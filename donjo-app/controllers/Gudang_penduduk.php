@@ -27,11 +27,13 @@ class Gudang_penduduk extends Admin_Controller
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode([
-                'enabled'   => ! empty($cfg['enabled']),
-                'base_url'  => (string) ($cfg['base_url'] ?? 'http://127.0.0.1:3001'),
-                'has_token' => ! empty($cfg['token']),
-                'timeout'   => (int) ($cfg['timeout'] ?? 15),
-                'kode_desa' => $service->getKodeDesa(),
+                'enabled'           => ! empty($cfg['enabled']),
+                'base_url'          => (string) ($cfg['base_url'] ?? 'http://127.0.0.1:3001'),
+                'has_token'         => ! empty($cfg['token']),
+                'timeout'           => (int) ($cfg['timeout'] ?? 15),
+                'auto_sync_enabled' => ! empty($cfg['auto_sync_enabled']),
+                'auto_sync_time'    => (string) ($cfg['auto_sync_time'] ?? '01:00'),
+                'kode_desa'         => $service->getKodeDesa(),
             ]));
     }
 
@@ -44,10 +46,12 @@ class Gudang_penduduk extends Admin_Controller
         try {
             $service = new GudangPendudukService();
             $service->saveConfig([
-                'enabled'  => $this->input->post('enabled') === '1',
-                'base_url' => (string) $this->input->post('base_url'),
-                'token'    => (string) $this->input->post('token'),
-                'timeout'  => (int) $this->input->post('timeout'),
+                'enabled'           => $this->input->post('enabled') === '1',
+                'base_url'          => (string) $this->input->post('base_url'),
+                'token'             => (string) $this->input->post('token'),
+                'timeout'           => (int) $this->input->post('timeout'),
+                'auto_sync_enabled' => $this->input->post('auto_sync_enabled') === '1',
+                'auto_sync_time'    => (string) $this->input->post('auto_sync_time'),
             ]);
 
             redirect_with('success', 'Pengaturan DataHub berhasil disimpan ke desa/config/gudang_penduduk.json.', 'sinkronisasi');
@@ -107,5 +111,19 @@ class Gudang_penduduk extends Admin_Controller
         } catch (Throwable $e) {
             redirect_with('error', "Kirim data modul {$modul} ke DataHub gagal: " . $e->getMessage(), 'sinkronisasi');
         }
+    }
+
+    /**
+     * Endpoint untuk dipanggil oleh Cron / Windows Task Scheduler.
+     * URL: php index.php gudang_penduduk cron_sync
+     */
+    public function cron_sync(): void
+    {
+        $service = new GudangPendudukService();
+        $result  = $service->runAutoSync();
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($result));
     }
 }

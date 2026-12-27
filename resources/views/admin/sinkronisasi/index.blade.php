@@ -128,6 +128,15 @@
                                     </a>
                                 </td>
                             </tr>
+                            <tr>
+                                <td class="padat">6</td>
+                                <td>Artikel</td>
+                                <td class="aksi">
+                                    <a href="{{ site_url('gudang_penduduk/push_modul/artikel') }}" class="btn btn-social btn-primary btn-sm" title="Kirim Artikel ke DataHub">
+                                        <i class="fa fa-cloud-upload"></i> Kirim Data (Push)
+                                    </a>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -164,6 +173,17 @@
                                     <label>Timeout (detik)</label>
                                     <input type="number" name="timeout" id="gudang_timeout" class="form-control" min="1" max="120" value="15" required>
                                 </div>
+                                <div class="form-group">
+                                    <label>Auto-Sync Harian</label>
+                                    <select name="auto_sync_enabled" id="gudang_auto_sync_enabled" class="form-control">
+                                        <option value="0">Nonaktif</option>
+                                        <option value="1">Aktif</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Jam Auto-Sync (default 01:00)</label>
+                                    <input type="time" name="auto_sync_time" id="gudang_auto_sync_time" class="form-control" value="01:00">
+                                </div>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
@@ -182,6 +202,8 @@
                                 document.getElementById('gudang_enabled').value = cfg.enabled ? '1' : '0';
                                 document.getElementById('gudang_base_url').value = cfg.base_url || 'http://127.0.0.1:3001';
                                 document.getElementById('gudang_timeout').value = cfg.timeout || 15;
+                                document.getElementById('gudang_auto_sync_enabled').value = cfg.auto_sync_enabled ? '1' : '0';
+                                document.getElementById('gudang_auto_sync_time').value = cfg.auto_sync_time || '01:00';
                                 document.getElementById('gudang_token').value = '';
                                 document.getElementById('gudang_token_info').textContent = cfg.has_token
                                     ? 'Token sudah tersimpan. Kosongkan jika tidak ingin mengganti.'
