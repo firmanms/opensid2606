@@ -245,44 +245,44 @@
             </div>
             @include('admin.layouts.components.wilayah')
         </div>
-        <hr class="batas">
-        {!! form_open(null, 'id="mainform" name="mainform"') !!}
-        @if ($judul_statistik)
-        <h5 id="judul-statistik" class="box-title text-center"><b>{{ $judul_statistik }}</b></h5>
-        @endif
-        <div class="table-responsive">
-            <table class="table table-bordered table-hover" id="tabeldata" data-advancesearch='{!! json_encode($advanceSearch) !!}' data-statistikfilter='{!! json_encode($statistikFilter) !!}'>
-                <thead>
-                    <tr>
-                        <th nowrap><input type="checkbox" id="checkall"></th>
-                        <th nowrap>NO</th>
-                        <th nowrap>AKSI</th>
-                        <th nowrap>FOTO</th>
-                        <th nowrap>NIK</th>
-                        <th nowrap>TAG ID CARD</th>
-                        <th nowrap>NAMA</th>
-                        <th nowrap>NO. KK</th>
-                        <th nowrap>NAMA AYAH</th>
-                        <th nowrap>NAMA IBU</th>
-                        <th nowrap>NO. RUMAH TANGGA</th>
-                        <th nowrap>JENIS KELAMIN</th>
-                        <th nowrap>ALAMAT</th>
-                        <th nowrap>{{ strtoupper(setting('sebutan_dusun')) }}</th>
-                        <th nowrap>RW</th>
-                        <th nowrap>RT</th>
-                        <th nowrap>PENDIDIKAN DALAM KK</th>
-                        <th nowrap>UMUR</th>
-                        <th nowrap>PEKERJAAN</th>
-                        <th nowrap>KAWIN</th>
-                        <th nowrap>TGL PERISTIWA</th>
-                        <th nowrap>TGL TERDAFTAR</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-        </div>
-        </form>
+    <hr class="batas">
+    {!! form_open(null, 'id="mainform" name="mainform"') !!}
+    @if ($judul_statistik)
+    <h5 id="judul-statistik" class="box-title text-center"><b>{{ $judul_statistik }}</b></h5>
+    @endif
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="tabeldata" data-advancesearch='{!! json_encode($advanceSearch) !!}' data-statistikfilter='{!! json_encode($statistikFilter) !!}'>
+            <thead>
+                <tr>
+                    <th nowrap><input type="checkbox" id="checkall"></th>
+                    <th nowrap>NO</th>
+                    <th nowrap>AKSI</th>
+                    <th nowrap>FOTO</th>
+                    <th nowrap>NIK</th>
+                    <th nowrap>TAG ID CARD</th>
+                    <th nowrap>NAMA</th>
+                    <th nowrap>NO. KK</th>
+                    <th nowrap>NAMA AYAH</th>
+                    <th nowrap>NAMA IBU</th>
+                    <th nowrap>NO. RUMAH TANGGA</th>
+                    <th nowrap>JENIS KELAMIN</th>
+                    <th nowrap>ALAMAT</th>
+                    <th nowrap>{{ strtoupper(setting('sebutan_dusun')) }}</th>
+                    <th nowrap>RW</th>
+                    <th nowrap>RT</th>
+                    <th nowrap>PENDIDIKAN DALAM KK</th>
+                    <th nowrap>UMUR</th>
+                    <th nowrap>PEKERJAAN</th>
+                    <th nowrap>KAWIN</th>
+                    <th nowrap>TGL PERISTIWA</th>
+                    <th nowrap>TGL TERDAFTAR</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
     </div>
+    </form>
+</div>
 </div>
 
 @include('admin.layouts.components.konfirmasi_hapus')
@@ -298,9 +298,7 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
-        let filterColumn = {
-            !!json_encode($filterColumn) !!
-        };
+        let filterColumn = {!! json_encode($filterColumn) !!};
         var TableData = $('#tabeldata').DataTable({
             responsive: true,
             processing: true,
