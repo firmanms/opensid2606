@@ -65,6 +65,11 @@
                 </div>
             </div>
             <div class="tab-pane" id="datahub">
+                <div style="margin-bottom: 12px;">
+                    <button type="button" class="btn btn-social btn-warning btn-sm" onclick="openGudangConfig();">
+                        <i class="fa fa-cog"></i> Pengaturan DataHub
+                    </button>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped table-hover tabel-daftar">
                         <thead class="bg-gray disabled color-palette">
@@ -126,6 +131,67 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="modal fade" id="modalGudangConfig" tabindex="-1" role="dialog" aria-labelledby="modalGudangConfigLabel">
+                    <div class="modal-dialog" role="document">
+                        <form action="{{ site_url('gudang_penduduk/save_config') }}" method="post" class="modal-content">
+                            <input type="hidden" name="{{ get_instance()->security->get_csrf_token_name() }}" value="{{ get_instance()->security->get_csrf_hash() }}">
+                            <div class="modal-header">
+                                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                                <h4 class="modal-title" id="modalGudangConfigLabel"><i class="fa fa-cog"></i> Pengaturan DataHub</h4>
+                            </div>
+                            <div class="modal-body">
+                                <div class="form-group">
+                                    <label>Kode Desa (otomatis dari tabel <code>config</code>)</label>
+                                    <input type="text" id="gudang_kode_desa" class="form-control" readonly>
+                                </div>
+                                <div class="form-group">
+                                    <label>Status Integrasi</label>
+                                    <select name="enabled" id="gudang_enabled" class="form-control">
+                                        <option value="1">Aktif</option>
+                                        <option value="0">Nonaktif</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Base URL API DataHub</label>
+                                    <input type="url" name="base_url" id="gudang_base_url" class="form-control" required placeholder="http://127.0.0.1:3001">
+                                </div>
+                                <div class="form-group">
+                                    <label>Token API</label>
+                                    <input type="password" name="token" id="gudang_token" class="form-control" placeholder="Kosongkan jika tidak ingin mengubah token">
+                                    <p class="help-block" id="gudang_token_info"></p>
+                                </div>
+                                <div class="form-group">
+                                    <label>Timeout (detik)</label>
+                                    <input type="number" name="timeout" id="gudang_timeout" class="form-control" min="1" max="120" value="15" required>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan JSON</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <script>
+                    function openGudangConfig() {
+                        $('#modalGudangConfig').modal('show');
+                        fetch('{{ site_url("gudang_penduduk/config") }}', { headers: { 'Accept': 'application/json' } })
+                            .then(function (r) { return r.json(); })
+                            .then(function (cfg) {
+                                document.getElementById('gudang_kode_desa').value = cfg.kode_desa || '';
+                                document.getElementById('gudang_enabled').value = cfg.enabled ? '1' : '0';
+                                document.getElementById('gudang_base_url').value = cfg.base_url || 'http://127.0.0.1:3001';
+                                document.getElementById('gudang_timeout').value = cfg.timeout || 15;
+                                document.getElementById('gudang_token').value = '';
+                                document.getElementById('gudang_token_info').textContent = cfg.has_token
+                                    ? 'Token sudah tersimpan. Kosongkan jika tidak ingin mengganti.'
+                                    : 'Belum ada token tersimpan.';
+                            })
+                            .catch(function () {
+                                document.getElementById('gudang_token_info').textContent = 'Gagal memuat pengaturan saat ini.';
+                            });
+                    }
+                </script>
             </div>
             <div class="tab-pane" id="tab_buat_key">
                 <form id="validasi" class="form-horizontal" action="{{ site_url('setting/update') }}" method="POST">

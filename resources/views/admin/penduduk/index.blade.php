@@ -209,108 +209,6 @@
             :list="$listImporEkspor"
             icon="fa fa-arrow-circle-down"
             type="bg-navy" />
-        @if (can('u'))
-        @php
-        $listGudang = [
-        [
-        'url' => 'gudang_penduduk/sync',
-        'judul' => 'Tarik dari DataHub (Pull)',
-        'icon' => 'fa fa-cloud-download',
-        'modal' => false,
-        'target' => false
-        ],
-        [
-        'url' => 'gudang_penduduk/push_all',
-        'judul' => 'Kirim ke DataHub (Push)',
-        'icon' => 'fa fa-cloud-upload',
-        'modal' => false,
-        'target' => false
-        ],
-        [
-        'url' => '#',
-        'judul' => 'Pengaturan',
-        'icon' => 'fa fa-cog',
-        'modal' => false,
-        'target' => false,
-        'data' => [
-        'onclick' => "openGudangConfig(); return false;"
-        ]
-        ]
-        ];
-        @endphp
-        <x-split-button
-            judul="Sinkron DataHub"
-            :list="$listGudang"
-            icon="fa fa-refresh"
-            type="btn-warning" />
-        <div class="modal fade" id="modalGudangConfig" tabindex="-1" role="dialog" aria-labelledby="modalGudangConfigLabel">
-            <div class="modal-dialog" role="document">
-                <form action="{{ site_url('gudang_penduduk/save_config') }}" method="post" class="modal-content">
-                    <input type="hidden" name="{{ get_instance()->security->get_csrf_token_name() }}" value="{{ get_instance()->security->get_csrf_hash() }}">
-                    <div class="modal-header">
-                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                        <h4 class="modal-title" id="modalGudangConfigLabel"><i class="fa fa-cog"></i> Pengaturan DataHub Penduduk</h4>
-                    </div>
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label>Kode Desa (otomatis dari tabel <code>config</code>)</label>
-                            <input type="text" id="gudang_kode_desa" class="form-control" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label>Status Integrasi</label>
-                            <select name="enabled" id="gudang_enabled" class="form-control">
-                                <option value="1">Aktif</option>
-                                <option value="0">Nonaktif</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Base URL API DataHub</label>
-                            <input type="url" name="base_url" id="gudang_base_url" class="form-control" required placeholder="http://127.0.0.1:3001">
-                        </div>
-                        <div class="form-group">
-                            <label>Token API</label>
-                            <input type="password" name="token" id="gudang_token" class="form-control" placeholder="Kosongkan jika tidak ingin mengubah token">
-                            <p class="help-block" id="gudang_token_info"></p>
-                        </div>
-                        <div class="form-group">
-                            <label>Timeout (detik)</label>
-                            <input type="number" name="timeout" id="gudang_timeout" class="form-control" min="1" max="120" value="15" required>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan JSON</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-        <script>
-            function openGudangConfig() {
-                $('#modalGudangConfig').modal('show');
-                fetch('{{ site_url("gudang_penduduk/config") }}', {
-                        headers: {
-                            'Accept': 'application/json'
-                        }
-                    })
-                    .then(function(r) {
-                        return r.json();
-                    })
-                    .then(function(cfg) {
-                        document.getElementById('gudang_kode_desa').value = cfg.kode_desa || '';
-                        document.getElementById('gudang_enabled').value = cfg.enabled ? '1' : '0';
-                        document.getElementById('gudang_base_url').value = cfg.base_url || 'http://127.0.0.1:3001';
-                        document.getElementById('gudang_timeout').value = cfg.timeout || 15;
-                        document.getElementById('gudang_token').value = '';
-                        document.getElementById('gudang_token_info').textContent = cfg.has_token ?
-                            'Token sudah tersimpan. Kosongkan jika tidak ingin mengganti.' :
-                            'Belum ada token tersimpan.';
-                    })
-                    .catch(function() {
-                        document.getElementById('gudang_token_info').textContent = 'Gagal memuat pengaturan saat ini.';
-                    });
-            }
-        </script>
-        @endif
         @if ($disableFilter)
         <x-btn-button
             url="penduduk"
@@ -347,44 +245,44 @@
             </div>
             @include('admin.layouts.components.wilayah')
         </div>
-    <hr class="batas">
-    {!! form_open(null, 'id="mainform" name="mainform"') !!}
-    @if ($judul_statistik)
-    <h5 id="judul-statistik" class="box-title text-center"><b>{{ $judul_statistik }}</b></h5>
-    @endif
-    <div class="table-responsive">
-        <table class="table table-bordered table-hover" id="tabeldata" data-advancesearch='{!! json_encode($advanceSearch) !!}' data-statistikfilter='{!! json_encode($statistikFilter) !!}'>
-            <thead>
-                <tr>
-                    <th nowrap><input type="checkbox" id="checkall"></th>
-                    <th nowrap>NO</th>
-                    <th nowrap>AKSI</th>
-                    <th nowrap>FOTO</th>
-                    <th nowrap>NIK</th>
-                    <th nowrap>TAG ID CARD</th>
-                    <th nowrap>NAMA</th>
-                    <th nowrap>NO. KK</th>
-                    <th nowrap>NAMA AYAH</th>
-                    <th nowrap>NAMA IBU</th>
-                    <th nowrap>NO. RUMAH TANGGA</th>
-                    <th nowrap>JENIS KELAMIN</th>
-                    <th nowrap>ALAMAT</th>
-                    <th nowrap>{{ strtoupper(setting('sebutan_dusun')) }}</th>
-                    <th nowrap>RW</th>
-                    <th nowrap>RT</th>
-                    <th nowrap>PENDIDIKAN DALAM KK</th>
-                    <th nowrap>UMUR</th>
-                    <th nowrap>PEKERJAAN</th>
-                    <th nowrap>KAWIN</th>
-                    <th nowrap>TGL PERISTIWA</th>
-                    <th nowrap>TGL TERDAFTAR</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
+        <hr class="batas">
+        {!! form_open(null, 'id="mainform" name="mainform"') !!}
+        @if ($judul_statistik)
+        <h5 id="judul-statistik" class="box-title text-center"><b>{{ $judul_statistik }}</b></h5>
+        @endif
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="tabeldata" data-advancesearch='{!! json_encode($advanceSearch) !!}' data-statistikfilter='{!! json_encode($statistikFilter) !!}'>
+                <thead>
+                    <tr>
+                        <th nowrap><input type="checkbox" id="checkall"></th>
+                        <th nowrap>NO</th>
+                        <th nowrap>AKSI</th>
+                        <th nowrap>FOTO</th>
+                        <th nowrap>NIK</th>
+                        <th nowrap>TAG ID CARD</th>
+                        <th nowrap>NAMA</th>
+                        <th nowrap>NO. KK</th>
+                        <th nowrap>NAMA AYAH</th>
+                        <th nowrap>NAMA IBU</th>
+                        <th nowrap>NO. RUMAH TANGGA</th>
+                        <th nowrap>JENIS KELAMIN</th>
+                        <th nowrap>ALAMAT</th>
+                        <th nowrap>{{ strtoupper(setting('sebutan_dusun')) }}</th>
+                        <th nowrap>RW</th>
+                        <th nowrap>RT</th>
+                        <th nowrap>PENDIDIKAN DALAM KK</th>
+                        <th nowrap>UMUR</th>
+                        <th nowrap>PEKERJAAN</th>
+                        <th nowrap>KAWIN</th>
+                        <th nowrap>TGL PERISTIWA</th>
+                        <th nowrap>TGL TERDAFTAR</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        </form>
     </div>
-    </form>
-</div>
 </div>
 
 @include('admin.layouts.components.konfirmasi_hapus')
@@ -400,7 +298,9 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
-        let filterColumn = {!! json_encode($filterColumn) !!};
+        let filterColumn = {
+            !!json_encode($filterColumn) !!
+        };
         var TableData = $('#tabeldata').DataTable({
             responsive: true,
             processing: true,

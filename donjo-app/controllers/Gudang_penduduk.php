@@ -50,9 +50,9 @@ class Gudang_penduduk extends Admin_Controller
                 'timeout'  => (int) $this->input->post('timeout'),
             ]);
 
-            redirect_with('success', 'Pengaturan DataHub Penduduk berhasil disimpan ke desa/config/gudang_penduduk.json.', 'penduduk');
+            redirect_with('success', 'Pengaturan DataHub berhasil disimpan ke desa/config/gudang_penduduk.json.', 'sinkronisasi');
         } catch (Throwable $e) {
-            redirect_with('error', 'Gagal menyimpan pengaturan DataHub Penduduk: ' . $e->getMessage(), 'penduduk');
+            redirect_with('error', 'Gagal menyimpan pengaturan DataHub: ' . $e->getMessage(), 'sinkronisasi');
         }
     }
 
