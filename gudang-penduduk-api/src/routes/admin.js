@@ -275,7 +275,7 @@ router.get('/penduduk/duplikat', async (req, res) => {
 
 router.get('/modul/:modul', async (req, res) => {
   const modul = String(req.params.modul || '').trim();
-  const allowed = new Set(['identitas-desa', 'program-bantuan', 'pembangunan', 'laporan-apbdes', 'artikel']);
+  const allowed = new Set(['identitas-desa', 'program-bantuan', 'pembangunan', 'laporan-apbdes', 'artikel', 'sadajabar-keluarga']);
   if (!allowed.has(modul)) {
     return res.status(400).json({ message: 'Modul tidak dikenali.' });
   }
@@ -375,6 +375,7 @@ router.get('/desa/:kode/detail', async (req, res) => {
       'pembangunan': [],
       'laporan-apbdes': [],
       'artikel': [],
+      'sadajabar-keluarga': [],
     };
     for (const r of mRows) {
       let parsed = r.payload;

@@ -156,6 +156,15 @@ class Keluarga extends Admin_Controller
                             'modal'  => false,
                             'can'    => true,
                         ],
+                        // SadaJabar Wizard
+                        [
+                            'url'    => "gudang_penduduk/sadajabar/{$row->id}",
+                            'icon'   => 'fa fa-wpforms',
+                            'judul'  => 'SadaJabar',
+                            'target' => false,
+                            'modal'  => false,
+                            'can'    => $canUpdate,
+                        ],
                         // Tambah Anggota Keluarga Lahir
                         [
                             'url'    => "keluarga/form_peristiwa/1/{$row->id}",

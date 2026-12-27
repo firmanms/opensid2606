@@ -126,4 +126,75 @@ class Gudang_penduduk extends Admin_Controller
             ->set_content_type('application/json')
             ->set_output(json_encode($result));
     }
+
+    /**
+     * Tampilkan form wizard SadaJabar untuk 1 KK (tanpa mengubah DB OpenSID).
+     * URL: /index.php/gudang_penduduk/sadajabar/{id_kk}
+     */
+    public function sadajabar($id = null): void
+    {
+        $idKk = (int) $id;
+        $kk   = \Illuminate\Support\Facades\DB::table('tweb_keluarga as k')
+            ->leftJoin('tweb_wil_clusterdesa as w', 'w.id', '=', 'k.id_cluster')
+            ->leftJoin('tweb_penduduk as p', 'p.id', '=', 'k.nik_kepala')
+            ->select(['k.*', 'w.dusun', 'w.rw', 'w.rt', 'p.nama as nama_kepala', 'p.nik as nik_kepala_str'])
+            ->where('k.id', $idKk)
+            ->first();
+
+        if (! $kk) {
+            redirect_with('error', 'Data keluarga tidak ditemukan.', 'keluarga');
+            return;
+        }
+
+        $identitas = identitas();
+        $anggota   = \Illuminate\Support\Facades\DB::table('tweb_penduduk')
+            ->where('id_kk', $idKk)
+            ->where('status_dasar', 1)
+            ->orderBy('kk_level')
+            ->get(['id', 'nik', 'nama', 'kk_level', 'sex', 'tanggallahir'])
+            ->map(static fn ($r) => (array) $r)
+            ->all();
+
+        $service  = new GudangPendudukService();
+        $existing = $service->getModulRecord('sadajabar-keluarga', (string) $kk->no_kk) ?? [];
+
+        view('admin.keluarga.sadajabar', [
+            'kk'        => $kk,
+            'identitas' => $identitas,
+            'anggota'   => $anggota,
+            'saved'     => $existing,
+        ]);
+    }
+
+    /**
+     * Simpan Draft / Final wizard SadaJabar langsung ke DataHub.
+     * URL: /index.php/gudang_penduduk/sadajabar_save/{id_kk}
+     */
+    public function sadajabar_save($id = null): void
+    {
+        $idKk = (int) $id;
+        $kk   = \Illuminate\Support\Facades\DB::table('tweb_keluarga')->where('id', $idKk)->first();
+        if (! $kk) {
+            redirect_with('error', 'Data keluarga tidak ditemukan.', 'keluarga');
+            return;
+        }
+
+        try {
+            $post = $this->input->post();
+            unset($post[$this->security->get_csrf_token_name()]);
+
+            $status = ($post['action_type'] ?? 'draft') === 'final' ? 'final' : 'draft';
+            $post['status']     = $status;
+            $post['no_kk']      = $kk->no_kk;
+            $post['updated_at'] = date('Y-m-d H:i:s');
+
+            $service = new GudangPendudukService();
+            $service->pushModulRecord('sadajabar-keluarga', (string) $kk->no_kk, $post);
+
+            $label = $status === 'final' ? 'Data SadaJabar berhasil difinalisasi & dikirim ke DataHub.' : 'Draft SadaJabar berhasil disimpan ke DataHub.';
+            redirect_with('success', $label, 'keluarga');
+        } catch (Throwable $e) {
+            redirect_with('error', 'Gagal menyimpan SadaJabar ke DataHub: ' . $e->getMessage(), "gudang_penduduk/sadajabar/{$idKk}");
+        }
+    }
 }

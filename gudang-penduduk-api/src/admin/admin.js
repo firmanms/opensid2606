@@ -486,6 +486,19 @@ async function openDesaDetail(kodeDesa) {
       tr.append(makePayloadBtnCell('artikel', d.nama_desa, item));
       arBody.append(tr);
     }
+
+    // 7. SadaJabar Keluarga
+    const sjBody = el('det-sadajabar-body');
+    sjBody.replaceChildren();
+    for (const item of res.modul['sadajabar-keluarga'] || []) {
+      const p = item.payload || {};
+      const tr = document.createElement('tr');
+      for (const text of [item.record_key, p.nama_kepala || '-', (p.status || 'draft').toUpperCase(), item.updated_at || '-']) {
+        const td = document.createElement('td'); td.textContent = text; tr.append(td);
+      }
+      tr.append(makePayloadBtnCell('sadajabar-keluarga', d.nama_desa, item));
+      sjBody.append(tr);
+    }
   } catch (err) { message(err.message); }
 }
 

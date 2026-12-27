@@ -333,6 +333,50 @@ class GudangPendudukService
     }
 
     /**
+     * Ambil 1 record modul dari DataHub berdasarkan record_key.
+     */
+    public function getModulRecord(string $modul, string $recordKey): ?array
+    {
+        if (! $this->isEnabled()) {
+            return null;
+        }
+
+        try {
+            $res  = $this->client()->get("/api/v1/modul/{$modul}")->throw()->json();
+            $rows = $res['data'] ?? [];
+            foreach ($rows as $row) {
+                if ((string) ($row['record_key'] ?? '') === $recordKey) {
+                    $payload = $row['payload'] ?? [];
+                    if (is_string($payload)) {
+                        $payload = json_decode($payload, true) ?: [];
+                    }
+                    return is_array($payload) ? $payload : null;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Abaikan jika DataHub belum terjangkau saat buka form
+        }
+
+        return null;
+    }
+
+    /**
+     * Simpan 1 record modul langsung ke DataHub (tanpa mengubah DB OpenSID).
+     */
+    public function pushModulRecord(string $modul, string $recordKey, array $payload): void
+    {
+        $this->assertConfigured();
+        $this->client()->post("/api/v1/modul/{$modul}/bulk-upsert", [
+            'items' => [
+                [
+                    'record_key' => $recordKey,
+                    'payload'    => $payload,
+                ],
+            ],
+        ])->throw();
+    }
+
+    /**
      * Kirim data modul lain (identitas-desa, program-bantuan, pembangunan, laporan-apbdes) ke DataHub.
      */
     public function pushModul(string $modul): int
